@@ -8,7 +8,6 @@ from .state import WorldState
 from .run_settings import DEFAULT_PRESET, RunSettings
 from tools.liqfiller import place_liquids
 
-
 _FUNCTIONS = (
     "GenerateOres",
     "WorldGenerateStructures",
@@ -27,9 +26,7 @@ class _AwaitGenerationCalls(ast.NodeTransformer):
     def visit_Call(self, node):
         node = self.generic_visit(node)
         func = node.func
-        should_await = (
-            isinstance(func, ast.Name) and func.id in self.names
-        ) or (
+        should_await = (isinstance(func, ast.Name) and func.id in self.names) or (
             isinstance(func, ast.Attribute)
             and func.attr == "noise"
             and isinstance(func.value, ast.Name)
@@ -46,8 +43,7 @@ def _async_functions(source, names):
         if isinstance(node, ast.FunctionDef):
             body = list(node.body)
             if not any(
-                isinstance(statement, ast.Global)
-                and "xs_state" in statement.names
+                isinstance(statement, ast.Global) and "xs_state" in statement.names
                 for statement in body
             ):
                 body.insert(0, ast.Global(names=["xs_state"]))
@@ -70,8 +66,13 @@ def _terrain_runner(source, names):
     runner = ast.AsyncFunctionDef(
         name="_run_terrain",
         args=ast.arguments(
-            posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[],
-            kwarg=None, defaults=[]
+            posonlyargs=[],
+            args=[],
+            vararg=None,
+            kwonlyargs=[],
+            kw_defaults=[],
+            kwarg=None,
+            defaults=[],
         ),
         body=[ast.Global(names=["xs_state"]), *tree.body],
         decorator_list=[],
@@ -175,19 +176,35 @@ async def generate_layer(package, layer, width=1024, height=1024, seed="purr"):
 
         scope["PlaceLiquids"] = tracked_place_liquids
 
-    sources = {
-        name: package["Functions"][name][str(layer)]
-        for name in _FUNCTIONS
-    }
-    for name in _FUNCTIONS:
-        source = sources[name].replace("exit()", "return")
-        tree = _async_functions(source, set(_FUNCTIONS))
-        exec(compile(tree, f"<{name}:{layer}>", "exec"), scope)
-
+    sources = {name: package["Functions"][name][str(layer)] for name in _FUNCTIONS}
     terrain_source = package["WorldGenerateTerrain"][str(layer)]
-    runner_tree = _terrain_runner(terrain_source, set(_FUNCTIONS))
-    exec(compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec"), scope)
-    await scope["_run_terrain"]()
+    attempted_code = "\n\n".join(
+        [f"# {name}:{layer}\n{source}" for name, source in sources.items()]
+        + [f"# WorldGenerateTerrain:{layer}\n{terrain_source}"]
+    )
+    try:
+        execution_units = []
+        for name, source in sources.items():
+            tree = _async_functions(source.replace("exit()", "return"), set(_FUNCTIONS))
+            execution_units.append((f"{name}:{layer}", tree))
+
+        runner_tree = _terrain_runner(terrain_source, set(_FUNCTIONS))
+        execution_units.append((f"WorldGenerateTerrain:{layer}", runner_tree))
+        attempted_code = "\n\n".join(
+            f"# {label}\n{ast.unparse(tree)}" for label, tree in execution_units
+        )
+
+        for name, tree in execution_units[:-1]:
+            exec(compile(tree, f"<{name}>", "exec"), scope)
+        exec(
+            compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec"),
+            scope,
+        )
+        await scope["_run_terrain"]()
+    except Exception:
+        with open("/home/pyodide/broken.tmp", "w", encoding="utf-8") as file:
+            file.write(attempted_code)
+        raise
     return world
 
 
