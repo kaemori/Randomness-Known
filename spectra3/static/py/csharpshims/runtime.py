@@ -14,8 +14,6 @@ _FUNCTIONS = (
     "GenerateTree",
     "GenerateBigMushroom",
     "GenerateDropCapsules",
-    "GenerateCollapsedPods",
-    "GenerateLifePods",
 )
 
 

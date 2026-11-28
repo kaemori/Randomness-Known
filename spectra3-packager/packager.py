@@ -49,12 +49,6 @@ def build_package():
         "GenerateDropCapsules": getfunc_as_py(
             "WorldGeneration", "GenerateDropCapsules", as_func=True
         ),
-        "GenerateCollapsedPods": getfunc_as_py(
-            "WorldGeneration", "GenerateCollapsedPods", as_func=True
-        ),
-        "GenerateLifePods": getfunc_as_py(
-            "WorldGeneration", "GenerateLifePods", as_func=True
-        ),
     }
     structure_resources = get_resource_set(
         "\n".join(
@@ -68,8 +62,6 @@ def build_package():
     for function_name in (
         "WorldGenerateStructures",
         "GenerateDropCapsules",
-        "GenerateCollapsedPods",
-        "GenerateLifePods",
     ):
         raw_sources[function_name] = structure_shorthand(
             raw_sources[function_name]
