@@ -34,6 +34,7 @@ class TerrainRenderer:
         self.drag_start = None
         self.cursor_position = None
         self.cursor_block = None
+        self.hovered_entity = None
         self.search_mode = False
         self.search_text = ""
         self.search_positions = np.empty((0, 2), dtype=np.intp)
@@ -271,6 +272,7 @@ class TerrainRenderer:
             self._draw_entities(screen_width, screen_height)
         self._draw_debug_crosses(screen_width, screen_height)
         self._draw_search(screen_width, screen_height)
+        self._draw_entity_status()
         self._draw_status(self._status_text())
         pygame.display.flip()
 
@@ -315,9 +317,11 @@ class TerrainRenderer:
             abs(float(entity_scale[0])),
             abs(float(entity_scale[1])),
             tuple(float(channel) for channel in color[:4]) if color else None,
+            nbt,
         )
 
     def _draw_entities(self, screen_width, screen_height):
+        self.hovered_entity = None
         scale = self.zoom / TILE_SIZE
         ww, wh = self.blocks.shape
         for entity in self.entities:
@@ -333,7 +337,9 @@ class TerrainRenderer:
                 scale_x,
                 scale_y,
                 color,
+                nbt,
             ) = data
+            entity_position = (world_x, world_y)
             image = self.entity_images.get(name)
             if image is None:
                 continue
@@ -356,8 +362,7 @@ class TerrainRenderer:
                     sprite = pygame.transform.flip(sprite, True, False)
                 if color is not None:
                     tint = tuple(
-                        max(0, min(255, round(channel * 255)))
-                        for channel in color
+                        max(0, min(255, round(channel * 255))) for channel in color
                     )
                     if len(tint) == 3:
                         tint = (*tint, 255)
@@ -373,9 +378,73 @@ class TerrainRenderer:
                 -sprite.get_width() <= x <= screen_width
                 and -sprite.get_height() <= y <= screen_height
             ):
-                self.screen.blit(
-                    sprite, (x - sprite.get_width() // 2, y - sprite.get_height() // 2)
-                )
+                rect = sprite.get_rect(center=(x, y))
+                self.screen.blit(sprite, rect)
+                if self.cursor_position is not None and rect.collidepoint(
+                    self.cursor_position
+                ):
+                    local_x = self.cursor_position[0] - rect.left
+                    local_y = self.cursor_position[1] - rect.top
+                    if sprite.get_at((local_x, local_y))[3] > 0:
+                        self.hovered_entity = {
+                            "name": name,
+                            "position": entity_position,
+                            "rotation": rotation,
+                            "flipped": flipped,
+                            "scale": (scale_x, scale_y),
+                            "nbt": nbt,
+                        }
+
+    def _draw_entity_status(self):
+        if self.hovered_entity is None:
+            return
+        entity = self.hovered_entity
+        nbt_text = json.dumps(entity["nbt"], ensure_ascii=True, separators=(",", ":"))
+        position = entity["position"]
+        scale_x, scale_y = entity["scale"]
+        text = (
+            f"{entity['name']}  pos=({position[0]:.2f}, {position[1]:.2f})  "
+            f"rot={entity['rotation']:.2f}  flipped={entity['flipped']}  "
+            f"scale=({scale_x:.2f}, {scale_y:.2f})  NBT={nbt_text}"
+        )
+        max_width = max(self.screen.get_width() - 28, 1)
+        lines = []
+        line = ""
+        for character in text:
+            if line and self.font.size(line + character)[0] > max_width:
+                lines.append(line)
+                line = character
+            else:
+                line += character
+        if line:
+            lines.append(line)
+
+        max_lines = min(
+            6,
+            max((self.screen.get_height() - 56) // self.font.get_linesize(), 1),
+        )
+        if len(lines) > max_lines:
+            lines = lines[:max_lines]
+            last_line = lines[-1].rstrip()
+            while last_line and self.font.size(last_line + "...")[0] > max_width:
+                last_line = last_line[:-1]
+            lines[-1] = last_line + "..."
+        labels = [self.font.render(line, True, (235, 235, 240)) for line in lines]
+        line_height = self.font.get_linesize()
+        panel = pygame.Rect(
+            8,
+            self.screen.get_height() - 42 - len(labels) * line_height,
+            min(
+                max(label.get_width() for label in labels) + 12,
+                max(self.screen.get_width() - 16, 1),
+            ),
+            len(labels) * line_height + 8,
+        )
+        pygame.draw.rect(self.screen, STATUS_BACKGROUND, panel)
+        for index, label in enumerate(labels):
+            self.screen.blit(
+                label, (panel.left + 6, panel.top + 4 + index * line_height)
+            )
 
     def _draw_debug_crosses(self, screen_width, screen_height):
         arm = max(4, round(self.zoom * 2))

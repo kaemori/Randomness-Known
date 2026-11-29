@@ -494,6 +494,7 @@ $RECYCLE.BIN/
 *.ircs
 *.venv
 *.tmp
+**tmp*
 *temp_*
 nya*
 **.pkl
