@@ -12,6 +12,10 @@ class Plaything:
     def __bool__(self):
         return self.point is not None
 
+    def __setattr__(self, name, value):
+        if name == "point":
+            object.__setattr__(self, name, value)
+
     def __getattr__(self, _name):
         return lambda *_args, **_kwargs: self
 

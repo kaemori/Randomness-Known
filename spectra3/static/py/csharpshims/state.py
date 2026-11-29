@@ -78,7 +78,7 @@ class WorldState:
             raise ValueError("world block IDs cannot be negative")
         if np.any(blocks > 65535):
             raise ValueError("world block IDs must fit in an unsigned 16-bit value")
-        if blocks.dtype.itemsize < 2:
+        if blocks.dtype != np.dtype(np.uint16):
             blocks = blocks.astype(np.uint16)
         if biome_depth == 0:
             for _ in range(412):

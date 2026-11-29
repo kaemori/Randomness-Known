@@ -1,11 +1,15 @@
 After the two package assets have been generated, run the app from this directory with `python app.py`, then open `http://127.0.0.1:5000` in a browser with WebGPU support. Select any layer from 0 to 10 and click **Generate world**; the page reports generated solid tiles, liquid tiles, and entities without drawing a canvas.
 
+The Flask app only serves the page and static assets. Terrain generation, pod placement, GPU noise, liquid filling, and world assembly all run in the browser.
+
 The browser loads two read-only package assets:
 
-- `static/py/terrgen.pkg` contains the transpiled terrain, ore, structure, tree, and mushroom generators specialized for all eleven layers.
+- `static/py/terrgen.pkg` contains the transpiled terrain, ore, structure, tree, mushroom, and drop-capsule generators specialized for all eleven layers, plus the ice-biome map.
 - `static/py/structures.pkg` contains sparse prefab tilemaps and entity transforms extracted from the decompiled Unity project, serialized as versioned JSON.
 
-To build or refresh these assets, place the decompiled CAS project's `Assets` tree in `spectra3-packager/casproject` and run `python packager.py` from `spectra3-packager`. The packager writes both packages there and copies them into spectra3's static directory. The CAS assets are intentionally not checked in; generated package assets are intended to be committed as read-only browser inputs. Generation requires a browser with WebGPU; terrain noise calls are awaited through the GPU FNL shim.
+The generation shims also implement collapsed and intact lifepod placement from packaged prefabs.
+
+To build or refresh these assets, run `python packager.py --casproject <path-to-casproject>` from `spectra3-packager` (the option defaults to `spectra3-packager/casproject`). The packager writes both packages there and copies them into spectra3's static directory. The CAS assets are intentionally not checked in; generated package assets are intended to be committed as read-only browser inputs. Generation requires a browser with WebGPU; terrain noise calls are awaited through the GPU FNL shim.
 
 The `gpu_fnl` module in `static/py/gpu_fnl.py` runs the WGSL compute shader through the browser's WebGPU API. Since GPU dispatch is asynchronous in the browser, call it with `await`:
 

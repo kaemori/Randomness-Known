@@ -1,6 +1,6 @@
 import mimetypes
 import os
-from flask import Flask, abort, render_template, request, send_from_directory
+from flask import Flask, render_template, send_from_directory
 
 mimetypes.add_type("application/wasm", ".wasm")
 
@@ -26,16 +26,6 @@ def favicon():
 @app.route("/")
 def index():
     return render_template("index.html")
-
-
-@app.route("/broken.tmp", methods=["POST"])
-def save_broken_code():
-    code = request.get_data(as_text=True)
-    if not code:
-        abort(400)
-    with open(os.path.join(app.root_path, "broken.tmp"), "w", encoding="utf-8") as file:
-        file.write(code)
-    return "", 204
 
 
 if __name__ == "__main__":

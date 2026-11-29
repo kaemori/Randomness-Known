@@ -1,12 +1,15 @@
 import ast
 import json
 import pickle
+import numpy as np
 
 from .generation import Environment
+from .animation_curve import iceGenCurve, iceMinGenCurve
 from .unity_random import splitmix64
 from .state import WorldState
 from .run_settings import DEFAULT_PRESET, RunSettings
 from tools.liqfiller import place_liquids
+
 
 _FUNCTIONS = (
     "GenerateOres",
@@ -17,6 +20,39 @@ _FUNCTIONS = (
 )
 
 
+def _remap(value, old_min, old_max, new_min, new_max):
+    return new_min + (value - old_min) * (new_max - new_min) / (old_max - old_min)
+
+
+class _NoiseMap(np.ndarray):
+    def __new__(cls, values):
+        return np.asarray(values).view(cls)
+
+    def __getitem__(self, index):
+        if (
+            isinstance(index, tuple)
+            and len(index) == 2
+            and all(np.isscalar(value) for value in index)
+            and any(not isinstance(value, (int, np.integer)) for value in index)
+        ):
+            x = float(np.clip(index[0], 0, self.shape[0] - 1))
+            y = float(np.clip(index[1], 0, self.shape[1] - 1))
+            x0, y0 = int(np.floor(x)), int(np.floor(y))
+            x1, y1 = min(x0 + 1, self.shape[0] - 1), min(y0 + 1, self.shape[1] - 1)
+            wx, wy = x - x0, y - y0
+            return (
+                np.ndarray.__getitem__(self, (x0, y0)) * (1 - wx) * (1 - wy)
+                + np.ndarray.__getitem__(self, (x1, y0)) * wx * (1 - wy)
+                + np.ndarray.__getitem__(self, (x0, y1)) * (1 - wx) * wy
+                + np.ndarray.__getitem__(self, (x1, y1)) * wx * wy
+            )
+        return np.ndarray.__getitem__(self, index)
+
+
+def _wrap_noise(values):
+    return _NoiseMap(values)
+
+
 class _AwaitGenerationCalls(ast.NodeTransformer):
     def __init__(self, names):
         self.names = names
@@ -24,13 +60,35 @@ class _AwaitGenerationCalls(ast.NodeTransformer):
     def visit_Call(self, node):
         node = self.generic_visit(node)
         func = node.func
-        should_await = (isinstance(func, ast.Name) and func.id in self.names) or (
+        if isinstance(func, ast.Attribute) and func.attr == "Remap":
+            node = ast.copy_location(
+                ast.Call(
+                    func=ast.Name(id="_remap", ctx=ast.Load()),
+                    args=[func.value, *node.args],
+                    keywords=node.keywords,
+                ),
+                node,
+            )
+            func = node.func
+        is_noise_call = (
             isinstance(func, ast.Attribute)
             and func.attr == "noise"
             and isinstance(func.value, ast.Name)
             and func.value.id == "pyglslfnl"
         )
-        return ast.copy_location(ast.Await(node), node) if should_await else node
+        should_await = (
+            isinstance(func, ast.Name) and func.id in self.names
+        ) or is_noise_call
+        if not should_await:
+            return node
+        awaited = ast.Await(node)
+        if is_noise_call:
+            awaited = ast.Call(
+                func=ast.Name(id="_wrap_noise", ctx=ast.Load()),
+                args=[awaited],
+                keywords=[],
+            )
+        return ast.copy_location(awaited, node)
 
 
 def _async_functions(source, names):
@@ -41,7 +99,8 @@ def _async_functions(source, names):
         if isinstance(node, ast.FunctionDef):
             body = list(node.body)
             if not any(
-                isinstance(statement, ast.Global) and "xs_state" in statement.names
+                isinstance(statement, ast.Global)
+                and "xs_state" in statement.names
                 for statement in body
             ):
                 body.insert(0, ast.Global(names=["xs_state"]))
@@ -64,19 +123,37 @@ def _terrain_runner(source, names):
     runner = ast.AsyncFunctionDef(
         name="_run_terrain",
         args=ast.arguments(
-            posonlyargs=[],
-            args=[],
-            vararg=None,
-            kwonlyargs=[],
-            kw_defaults=[],
-            kwarg=None,
-            defaults=[],
+            posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[],
+            kwarg=None, defaults=[]
         ),
         body=[ast.Global(names=["xs_state"]), *tree.body],
         decorator_list=[],
     )
     module = ast.Module(body=[runner], type_ignores=[])
     return ast.fix_missing_locations(module)
+
+
+def _resize_ice_map(image, width, height):
+    source = np.asarray(image, dtype=np.float32)[::-1] / 255.0
+    source_height, source_width, _ = source.shape
+    x = np.arange(width, dtype=np.float32) / width * (source_width - 1)
+    y = np.arange(height, dtype=np.float32) / height * (source_height - 1)
+    x0 = np.floor(x).astype(np.intp)
+    y0 = np.floor(y).astype(np.intp)
+    x1 = np.minimum(x0 + 1, source_width - 1)
+    y1 = np.minimum(y0 + 1, source_height - 1)
+    x_weight = (x - x0)[None, :, None]
+    y_weight = (y - y0)[:, None, None]
+    top_left = source[y0[:, None], x0[None, :]]
+    top_right = source[y0[:, None], x1[None, :]]
+    bottom_left = source[y1[:, None], x0[None, :]]
+    bottom_right = source[y1[:, None], x1[None, :]]
+    return (
+        top_left * (1.0 - x_weight) * (1.0 - y_weight)
+        + top_right * x_weight * (1.0 - y_weight)
+        + bottom_left * (1.0 - x_weight) * y_weight
+        + bottom_right * x_weight * y_weight
+    ).transpose(1, 0, 2)
 
 
 def load_packages(terrain_path="terrgen.pkg", structures_path="structures.pkg"):
@@ -120,6 +197,19 @@ async def generate_layer(package, layer, width=1024, height=1024, seed="purr"):
     )
     env = Environment(world, package, place_liquids=place_liquids)
     scope = env.as_dict
+    scope["iceMap"] = _resize_ice_map(package["iceMap"], width, height)
+    scope["iceGenCurve"] = iceGenCurve
+    scope["iceMinGenCurve"] = iceMinGenCurve
+    scope["_wrap_noise"] = _wrap_noise
+    scope["_remap"] = _remap
+    settings_values = settings.settings
+    env.totalLootRarity = settings_values["baselootdensity"] * (
+        settings_values["lootmultiplier"] ** (layer + 1)
+    )
+    scope["totalLootRarity"] = env.totalLootRarity
+    scope["totalTrapRarity"] = settings_values["basetrapdensity"] + (
+        settings_values["trapincrease"] * layer
+    )
 
     def bridge_random(function):
         def call(*args):
@@ -164,6 +254,14 @@ async def generate_layer(package, layer, width=1024, height=1024, seed="purr"):
         return result
 
     scope["GenerateBlockCircle"] = tracked_generate_block_circle
+    generate_object_at_pos = env.GenerateObjectAtPos
+
+    def tracked_generate_object_at_pos(*args, **kwargs):
+        result = generate_object_at_pos(*args, **kwargs)
+        scope["xs_state"] = tuple(env.xs_state)
+        return result
+
+    scope["GenerateObjectAtPos"] = tracked_generate_object_at_pos
     if env.PlaceLiquids is not None:
         place_liquids_call = env.PlaceLiquids
 
@@ -174,35 +272,19 @@ async def generate_layer(package, layer, width=1024, height=1024, seed="purr"):
 
         scope["PlaceLiquids"] = tracked_place_liquids
 
-    sources = {name: package["Functions"][name][str(layer)] for name in _FUNCTIONS}
+    sources = {
+        name: package["Functions"][name][str(layer)]
+        for name in _FUNCTIONS
+    }
+    for name in _FUNCTIONS:
+        source = sources[name].replace("exit()", "return")
+        tree = _async_functions(source, set(_FUNCTIONS))
+        exec(compile(tree, f"<{name}:{layer}>", "exec"), scope)
+
     terrain_source = package["WorldGenerateTerrain"][str(layer)]
-    attempted_code = "\n\n".join(
-        [f"# {name}:{layer}\n{source}" for name, source in sources.items()]
-        + [f"# WorldGenerateTerrain:{layer}\n{terrain_source}"]
-    )
-    try:
-        execution_units = []
-        for name, source in sources.items():
-            tree = _async_functions(source.replace("exit()", "return"), set(_FUNCTIONS))
-            execution_units.append((f"{name}:{layer}", tree))
-
-        runner_tree = _terrain_runner(terrain_source, set(_FUNCTIONS))
-        execution_units.append((f"WorldGenerateTerrain:{layer}", runner_tree))
-        attempted_code = "\n\n".join(
-            f"# {label}\n{ast.unparse(tree)}" for label, tree in execution_units
-        )
-
-        for name, tree in execution_units[:-1]:
-            exec(compile(tree, f"<{name}>", "exec"), scope)
-        exec(
-            compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec"),
-            scope,
-        )
-        await scope["_run_terrain"]()
-    except Exception:
-        with open("/home/pyodide/broken.tmp", "w", encoding="utf-8") as file:
-            file.write(attempted_code)
-        raise
+    runner_tree = _terrain_runner(terrain_source, set(_FUNCTIONS))
+    exec(compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec"), scope)
+    await scope["_run_terrain"]()
     return world
 
 

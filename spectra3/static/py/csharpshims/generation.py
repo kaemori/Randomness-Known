@@ -1,5 +1,6 @@
 import math
 import random
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -81,6 +82,115 @@ def _draw_circle(env, pos, tile_id, radius, chance=1.0):
                     env.worldBlocks[x, y] = tile_id
 
 
+def _generate_block_circle(
+    env,
+    pos,
+    size,
+    block,
+    chance,
+    chance_end,
+    auto_update_chunk=False,
+    force=False,
+    ignore_infinirock=False,
+):
+    size = int(size)
+    if not 0 <= int(block) <= 42:
+        raise ValueError(f"solid tile ID out of range: {block}")
+    for i in range(size * 2):
+        for j in range(size * 2):
+            distance = Vector2.Distance(
+                pos + Vector2.up * j + Vector2.right * i - Vector2.one * size,
+                pos,
+            )
+            if distance >= size:
+                continue
+            threshold = Mathf.Lerp(chance, chance_end, distance / size)
+            if _next_random(env, xs_range_float, 0.0, 1.0) >= threshold:
+                continue
+            block_pos = env.WorldToBlockPos(pos)
+            x = min(env.width - 1, max(0, int(block_pos.x - size + i)))
+            y = min(env.height - 1, max(0, int(block_pos.y - size + j)))
+            current = int(env.worldBlocks[x, y])
+            if not ((current > 0 and (not ignore_infinirock or current != 14)) or force):
+                continue
+            env.worldBlocks[x, y] = block
+
+
+class _PrefabReference:
+    def __init__(self, path, child_index=None):
+        self.path = path
+        self.child_index = child_index
+
+    @property
+    def transform(self):
+        return self
+
+    def GetChild(self, index):
+        return _PrefabReference(self.path, int(index))
+
+    def GetComponent(self, _component):
+        return self
+
+
+class _Resources:
+    @staticmethod
+    def Load(*args):
+        path = args[-1]
+        if not isinstance(path, str):
+            raise TypeError("resource path must be a string")
+        return _PrefabReference(path)
+
+
+class _FluidGrid:
+    def __init__(self, env):
+        self._env = env
+
+    @staticmethod
+    def _coordinates(index):
+        if isinstance(index, tuple) and len(index) == 2:
+            return int(index[0]), int(index[1])
+        if hasattr(index, "x") and hasattr(index, "y"):
+            return int(index.x), int(index.y)
+        raise TypeError("fluid grid indices must be an (x, y) pair")
+
+    def __getitem__(self, index):
+        x, y = self._coordinates(index)
+        value = int(self._env.worldBlocks[x, y])
+        return value - 42 if value >= 43 else 0
+
+    def __setitem__(self, index, value):
+        x, y = self._coordinates(index)
+        value = int(value)
+        current = int(self._env.worldBlocks[x, y])
+        if value == 0:
+            if current >= 43:
+                self._env.worldBlocks[x, y] = 0
+        elif 1 <= value <= 213:
+            if current == 0:
+                self._env.worldBlocks[x, y] = value + 42
+        else:
+            raise ValueError(f"legacy liquid ID must be between 0 and 213, got {value}")
+
+
+class _FluidManager:
+    def __init__(self, env):
+        self.fluid = _FluidGrid(env)
+
+    def StartFill(self, block_pos, liquid_type, max_fill):
+        from tools.liqfiller import start_fill
+
+        liquid_id = int(liquid_type) + 42
+        if not 43 <= liquid_id <= 255:
+            raise ValueError(f"unsupported game liquid type: {liquid_type}")
+        return start_fill(self._env, block_pos, liquid_id, max_fill)
+
+    def GetLiquid(self, block_pos):
+        return self.fluid[block_pos]
+
+    def SetLiquid(self, block_pos, liquid_type):
+        self.fluid[block_pos] = liquid_type
+
+
 def _next_random(env, random_fn, *args):
     env.xs_state[:], value = random_fn(env.xs_state, *args)
     return value
@@ -97,6 +207,8 @@ class Environment:
         self.height = world_state.height
         self.chunkWidth = world_state.chunk_width
         self.chunkHeight = world_state.chunk_height
+        self.CHUNKSIZE = 64
+        self.HALFCHUNKSIZE = 32
         self.halfWidth = world_state.half_width
         self.halfHeight = world_state.half_height
         self.worldBlocks = world_state.world_blocks
@@ -126,13 +238,22 @@ class Environment:
         self.biomeOverride = world_state.biome_override
         self.OverrideSceneType = world_state.override_scene_type
         self.fillnet = self.fillstart = self.fillorder = self.groundy = None
+        self._liquid_filler = place_liquids
         self.Physics2D = _Physics2D(self)
         self.LayerMask = Plaything()
+        self.fluid_manager = _FluidManager(self)
+        self.fluid_manager._env = self
+        self.FluidManager = SimpleNamespace(main=self.fluid_manager)
+        self.AudioSource = Plaything()
+        self.CrystalBehaviour = Plaything()
+        self.Resources = _Resources()
+        self.GameObject = Plaything()
+        self.Tilemap = Plaything()
         self.utils_create = lambda *args, **kwargs: utils_create(
             self, *args, **kwargs
         )
-        self.GenerateBlockCircle = lambda pos, tile_id, radius, *_: _draw_circle(
-            self, pos, tile_id, radius
+        self.GenerateBlockCircle = lambda *args, **kwargs: _generate_block_circle(
+            self, *args, **kwargs
         )
         self.SimpleBlockCircle = lambda pos, radius, tile_id: _draw_circle(
             self, pos, tile_id, radius
@@ -142,7 +263,7 @@ class Environment:
             a, b, thickness, 0
         )
         self.WorldToBlockPos = lambda pos: Vector2(
-            pos.x + self.halfWidth, pos.y + self.halfHeight
+            round(pos.x + self.halfWidth), round(pos.y + self.halfHeight)
         )
         self.BlockToWorldPos = lambda pos: Vector2(
             pos.x - self.halfWidth - 0.5, pos.y - self.halfHeight - 0.5
@@ -150,12 +271,14 @@ class Environment:
         self.try_generate_specific = lambda *args, **kwargs: try_generate_specific(
             self, *args, **kwargs
         )
+        self.SetBlockNoUpdate = self._set_block
+        self.SetBlock = self._set_block
+        self.GenerateObjectAtPos = self._generate_object_at_pos
+        self.GenerateEntityAtPos = self._generate_entity_at_pos
+        self.GenerateCollapsedPods = self._generate_collapsed_pods
+        self.GenerateLifePods = self._generate_life_pods
         self.SetLoadingText = lambda word: None
-        self.PlaceLiquids = (
-            (lambda *args, **kwargs: place_liquids(self, *args, **kwargs))
-            if place_liquids is not None
-            else None
-        )
+        self.PlaceLiquids = self._place_liquids if place_liquids is not None else None
         self.as_dict = {
             key: value
             for key, value in vars(self).items()
@@ -179,6 +302,185 @@ class Environment:
             y = round(y0 + (y1 - y0) * step / steps)
             _draw_circle(self, Vector2(x, y), tile_id, radius)
 
+    def _set_block(self, pos, block):
+        x = int(Mathf.Clamp(pos.x, 0, self.width - 2))
+        y = int(Mathf.Clamp(pos.y, 0, self.height - 2))
+        block = int(block)
+        if not 0 <= block <= 42:
+            raise ValueError(f"solid tile ID out of range: {block}")
+        self.worldBlocks[x, y] = block
+
+    def _generate_object_at_pos(self, pos, prefab, chance=1.0, gen_mode=False, *args, **kwargs):
+        path = prefab.path if isinstance(prefab, _PrefabReference) else prefab
+        template = self._package.get("structures", {}).get(path)
+        if template is None:
+            raise KeyError(f"structure prefab {path!r} is not packaged")
+        child_index = (
+            prefab.child_index if isinstance(prefab, _PrefabReference) else None
+        )
+        _place_template(
+            self, template, pos, chance=float(chance), child_index=child_index
+        )
+        return True
+
+    def _generate_entity_at_pos(self, pos, prefab, *args, **kwargs):
+        path = prefab.path if isinstance(prefab, _PrefabReference) else prefab
+        template = self._package.get("structures", {}).get(path)
+        if template is None:
+            raise KeyError(f"structure prefab {path!r} is not packaged")
+        _place_entities(self, template, pos - Vector2.one * 0.5)
+
+    def _generate_collapsed_pods(self, amount):
+        count = math.ceil(
+            self.chunkWidth * self.chunkHeight * amount * self.totalLootRarity
+        )
+        for _ in range(count):
+            position = self._random_pod_position()
+            block_pos = self.WorldToBlockPos(position)
+            self._erode_pod_terrain(block_pos)
+            self.GenerateObjectAtPos(
+                block_pos,
+                self.Resources.Load("LifepodCollapsed")
+                .transform.GetChild(0)
+                .GetComponent(self.Tilemap),
+                0.88,
+                True,
+            )
+            if _next_random(self, xs_value) < 0.9:
+                magazines = ("magazinebase", "riflemagazine", "smallmagazine")
+                magazine = magazines[
+                    _next_random(self, xs_range_int, 0, len(magazines))
+                ]
+                self.utils_create(
+                    magazine,
+                    position,
+                    _next_random(self, xs_range_float, 0.0, 360.0),
+                )
+                _next_random(self, xs_value)
+            for _ in range(3):
+                if _next_random(self, xs_range_float, 0.0, 1.0) < 0.3:
+                    self.utils_create(
+                        "experimentflesh",
+                        position
+                        + Vector2.right
+                        * _next_random(self, xs_range_float, -3.0, 3.0),
+                    )
+            if _next_random(self, xs_range_float, 0.0, 1.0) < 0.8:
+                self.utils_create(
+                    "internalorgans",
+                    position
+                    + Vector2.right
+                    * _next_random(self, xs_range_float, -3.0, 3.0),
+                )
+
+    def _generate_life_pods(self, amount):
+        count = math.ceil(
+            self.chunkWidth * self.chunkHeight * amount * self.totalLootRarity
+        )
+        for _ in range(count):
+            position = self._random_pod_position()
+            block_pos = self.WorldToBlockPos(position)
+            self._erode_pod_terrain(block_pos)
+            prefab = self.Resources.Load("Lifepod")
+            self.GenerateObjectAtPos(
+                block_pos,
+                prefab.transform.GetChild(0).GetComponent(self.Tilemap),
+                0.95,
+                True,
+            )
+            self.GenerateEntityAtPos(self.BlockToWorldPos(block_pos), prefab)
+
+            if (
+                _next_random(self, xs_value)
+                < self.GetRunSettingFloat("traderchance") * 0.01
+            ):
+                offset = _next_random(self, xs_range_int, -4, 4)
+                trader_id = _next_random(self, xs_range_int, 1, 4)
+                self.utils_create(
+                    f"trader{trader_id}",
+                    self.BlockToWorldPos(block_pos + Vector2(offset, -7))
+                    - Vector2.one * 0.5,
+                )
+            else:
+                self.utils_create(
+                    "lifepodchest",
+                    self.BlockToWorldPos(block_pos + Vector2(0, -6))
+                    - Vector2.one * 0.5,
+                )
+
+            for _ in range(3):
+                if _next_random(self, xs_range_float, 0.0, 1.0) < 0.05:
+                    self.utils_create(
+                        "experimentflesh",
+                        position
+                        + Vector2.right
+                        * _next_random(self, xs_range_float, -3.0, 3.0),
+                    )
+            if _next_random(self, xs_range_float, 0.0, 1.0) < 0.05:
+                self.utils_create(
+                    "internalorgans",
+                    position
+                    + Vector2.right
+                    * _next_random(self, xs_range_float, -3.0, 3.0),
+                )
+            if _next_random(self, xs_range_float, 0.0, 1.0) < 0.5:
+                self.utils_create(
+                    "LoreNote",
+                    position
+                    + Vector2.right
+                    * _next_random(self, xs_range_float, -3.0, 3.0)
+                    + Vector2.up
+                    * _next_random(self, xs_range_float, -6.0, -1.0),
+                )
+            if _next_random(self, xs_range_float, 0.0, 1.0) < 0.285:
+                self.utils_create(
+                    "epda",
+                    position,
+                    _next_random(self, xs_range_float, 0.0, 360.0),
+                )
+            if _next_random(self, xs_value) < 0.2:
+                defibrack_pos = position + Vector2.right * _next_random(
+                    self, xs_range_float, -1.5, 1.5
+                )
+                self.utils_create("Special/defibrack", defibrack_pos)
+                _next_random(self, xs_value)
+                _next_random(self, xs_value)
+                if _next_random(self, xs_value) < 0.75:
+                    device = "manualdefibrillator"
+                else:
+                    device = "aed"
+                self.utils_create(device, defibrack_pos)
+
+    def _random_pod_position(self):
+        half = int(self.halfWidth)
+        x = _next_random(self, xs_range_int, -half + 32, half - 32)
+        y = _next_random(self, xs_range_int, -half + 32, half - 32)
+        position = Vector2(x, y)
+        hit = _raycast_down(self, position, 400)
+        return hit.point if hit else position
+
+    def _erode_pod_terrain(self, block_pos):
+        center = 45
+        for dx in range(90):
+            for dy in range(90):
+                distance = math.hypot(dx - center, dy - center)
+                upper = 12.0 / (distance * 0.8) if distance else 1e9
+                radius = 45.0 * _next_random(self, xs_range_float, 0.0, upper)
+                if distance >= radius:
+                    continue
+                if _next_random(self, xs_range_float, 0.0, 1.0) >= 0.7:
+                    continue
+                x = min(self.width - 1, max(0, int(block_pos.x) - center + dx))
+                y = min(self.height - 1, max(0, int(block_pos.y) - center + dy + 2))
+                if int(self.worldBlocks[x, y]) > 0:
+                    self.worldBlocks[x, y] = _next_random(self, xs_range_int, 0, 5)
+
+    def _place_liquids(self, per_chunk, legacy_type, max_fill):
+        liquid_id = int(legacy_type) + 42
+        if not 43 <= liquid_id <= 255:
+            raise ValueError(f"unsupported game liquid type: {legacy_type}")
+        return self._liquid_filler(self, per_chunk, liquid_id, max_fill)
+
 
 def try_generate_specific(
     env,
@@ -196,8 +498,6 @@ def try_generate_specific(
     count = math.ceil(max(0, attempts))
     placed = 0
     for _ in range(count):
-        if _next_random(env, xs_value) > block_chance:
-            continue
         x = _next_random(env, xs_range_int, 0, env.width)
         y = _next_random(env, xs_range_int, 0, env.height)
         position = Vector2(x, y)
@@ -209,39 +509,68 @@ def try_generate_specific(
                 continue
             position = env.WorldToBlockPos(hit.point)
         for circle in circles:
-            tile_id, radius = int(circle[0]), int(circle[1])
-            chance = float(circle[2]) if len(circle) > 2 else 1.0
-            _draw_circle(env, position, tile_id, radius, chance)
+            env.GenerateBlockCircle(
+                env.BlockToWorldPos(position),
+                *circle,
+            )
         if template is not None:
-            _place_template(env, template, position, bool(entity))
-            if entity and not template.get("entities"):
-                utils_create(env, resource_path, env.BlockToWorldPos(position))
-        elif entity:
-            utils_create(env, resource_path, env.BlockToWorldPos(position))
+            _place_template(
+                env,
+                template,
+                position,
+                float(block_chance),
+                child_index=child_index,
+            )
+            if entity:
+                _place_entities(
+                    env, template, env.BlockToWorldPos(position) - Vector2.one * 0.5
+                )
+        else:
+            raise KeyError(f"structure prefab {resource_path!r} is not packaged")
         placed += 1
     return placed
 
 
-def _place_template(env, template, origin, include_entities):
-    for tilemap in template.get("tilemaps", ()):
+def _place_template(env, template, origin, chance=1.0, child_index=None):
+    tilemaps = template.get("tilemaps", ())
+    if child_index is not None:
+        selected = [
+            tilemap
+            for tilemap in tilemaps
+            if tilemap.get("child_index") == child_index
+        ]
+        if not selected and 0 <= child_index < len(tilemaps):
+            selected = [tilemaps[child_index]]
+        tilemaps = selected
+    else:
+        roots = [tilemap for tilemap in tilemaps if tilemap.get("is_root")]
+        if roots:
+            tilemaps = roots
+    for tilemap in tilemaps:
         for x, y, tile_id in tilemap.get("tiles", ()):
+            if _next_random(env, xs_range_float, 0.0, 1.0) >= chance:
+                continue
             tile_id = int(tile_id)
             if not 0 <= tile_id <= 42:
                 raise ValueError(f"structure solid tile ID out of range: {tile_id}")
-            target_x = int(origin.x) + int(x)
-            target_y = int(origin.y) + int(y)
+            tilemap_origin = tilemap.get("origin", {})
+            target_x = int(origin.x) + int(tilemap_origin.get("x", 0)) + int(x)
+            target_y = int(origin.y) + int(tilemap_origin.get("y", 0)) + int(y)
             if 0 <= target_x < env.width and 0 <= target_y < env.height:
                 env.worldBlocks[target_x, target_y] = tile_id
-    if include_entities:
-        world_origin = env.BlockToWorldPos(origin)
-        for entry in template.get("entities", ()):
-            pos = entry["position"]
-            assetpath = entry.get("assetpath") or entry.get("id") or entry.get("name")
-            env.world_entities.append(
-                WorldEntity(
-                    assetpath,
-                    (world_origin.x + float(pos["x"]), world_origin.y + float(pos["y"])),
-                    float(entry.get("rotation_deg", 0.0)),
-                    float(entry.get("scale", {}).get("x", 1.0)) < 0,
-                )
+
+
+def _place_entities(env, template, world_origin):
+    for entry in template.get("entities", ()):
+        if not entry.get("is_direct_child", True):
+            continue
+        pos = entry["position"]
+        assetpath = entry.get("assetpath") or entry.get("id") or entry.get("name")
+        env.world_entities.append(
+            WorldEntity(
+                assetpath,
+                (world_origin.x + float(pos["x"]), world_origin.y + float(pos["y"])),
+                float(entry.get("rotation_deg", 0.0)),
+                float(entry.get("scale", {}).get("x", 1.0)) < 0,
             )
+        )

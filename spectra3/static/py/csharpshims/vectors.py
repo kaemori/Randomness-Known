@@ -42,6 +42,12 @@ class Vector2:
         length = self.magnitude()
         return Vector2(self.x / length, self.y / length) if length else Vector2(0, 0)
 
+    def Normalize(self):
+        length = self.magnitude()
+        if length:
+            self.x /= length
+            self.y /= length
+
     @staticmethod
     def Distance(first, second):
         return (first - second).magnitude()
