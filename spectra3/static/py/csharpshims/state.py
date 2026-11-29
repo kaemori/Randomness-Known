@@ -10,6 +10,7 @@ class WorldEntity:
     position: tuple[float, float]
     rotation: float = 0.0
     is_flipped: bool = False
+    nbt: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if not isinstance(self.assetpath, str) or not self.assetpath:
@@ -25,6 +26,7 @@ class WorldEntity:
                 "rotation": float(self.rotation) % 360.0,
                 "isFlipped": bool(self.is_flipped),
             },
+            "nbt": self.nbt,
         }
 
 

@@ -281,22 +281,40 @@ class TerrainRenderer:
             position = transform.get("position", entity.get("position", ()))
             rotation = transform.get("rotation", entity.get("rotation_deg", 0.0))
             flipped = transform.get("isFlipped", entity.get("is_flipped", False))
+            nbt = entity.get("nbt", {})
         else:
             asset = getattr(entity, "assetpath", "")
             position = getattr(entity, "position", ())
             rotation = getattr(entity, "rotation", 0.0)
             flipped = getattr(entity, "is_flipped", False)
+            nbt = getattr(entity, "nbt", {})
         if isinstance(position, dict):
             position = (position.get("x", 0), position.get("y", 0))
         if not position or len(position) < 2:
             return None
+        nbt = nbt if isinstance(nbt, dict) else {}
+        entity_scale = nbt.get("scale", (1.0, 1.0, 1.0))
+        if isinstance(entity_scale, dict):
+            entity_scale = (
+                entity_scale.get("x", 1.0),
+                entity_scale.get("y", 1.0),
+                entity_scale.get("z", 1.0),
+            )
+        if len(entity_scale) < 2:
+            entity_scale = (1.0, 1.0, 1.0)
+        color = nbt.get("color")
+        if color is not None and len(color) < 3:
+            color = None
         asset_name = Path(str(asset)).stem.lower()
         return (
             asset_name,
             float(position[0]),
             float(position[1]),
             float(rotation),
-            bool(flipped),
+            bool(flipped) or float(entity_scale[0]) < 0,
+            abs(float(entity_scale[0])),
+            abs(float(entity_scale[1])),
+            tuple(float(channel) for channel in color[:4]) if color else None,
         )
 
     def _draw_entities(self, screen_width, screen_height):
@@ -306,20 +324,44 @@ class TerrainRenderer:
             data = self._entity_data(entity)
             if data is None:
                 continue
-            name, world_x, world_y, rotation, flipped = data
+            (
+                name,
+                world_x,
+                world_y,
+                rotation,
+                flipped,
+                scale_x,
+                scale_y,
+                color,
+            ) = data
             image = self.entity_images.get(name)
             if image is None:
                 continue
             world_x += ww / 2 + 1
             world_y += wh / 2 + 1
-            width = max(round(image.get_width() * scale), 2)
-            height = max(round(image.get_height() * scale), 2)
-            cache_key = (name, width, height, round(rotation, 3), flipped)
+            width = max(round(image.get_width() * scale * scale_x), 2)
+            height = max(round(image.get_height() * scale * scale_y), 2)
+            cache_key = (
+                name,
+                width,
+                height,
+                round(rotation, 3),
+                flipped,
+                color,
+            )
             sprite = self.icon_cache.get(cache_key)
             if sprite is None:
                 sprite = pygame.transform.scale(image, (width, height))
                 if flipped:
                     sprite = pygame.transform.flip(sprite, True, False)
+                if color is not None:
+                    tint = tuple(
+                        max(0, min(255, round(channel * 255)))
+                        for channel in color
+                    )
+                    if len(tint) == 3:
+                        tint = (*tint, 255)
+                    sprite.fill(tint, special_flags=pygame.BLEND_RGBA_MULT)
                 if rotation:
                     sprite = pygame.transform.rotate(sprite, rotation)
                 if len(self.icon_cache) >= ICON_CACHE_LIMIT:

@@ -11,6 +11,16 @@ from .fast_noise_lite import FastNoiseLite
 from .unity_random import xs_range_ambig, xs_range_float, xs_range_int, xs_value
 
 
+_CRYSTAL_ASSETS = {
+    "crystalsmall",
+    "crystalmassive",
+    "crystalbig",
+    "crystalmini",
+    "crystalmedium",
+}
+_CRYSTAL_SPAWN_HEIGHT_OFFSET = 0.5
+
+
 def _position(value):
     if hasattr(value, "position"):
         value = value.position
@@ -39,9 +49,95 @@ def utils_create(env, assetpath, position_or_transform, rotation=0.0):
     scale = getattr(position_or_transform, "scale", None)
     if scale is not None:
         flipped = getattr(scale, "x", 1) < 0
-    entity = WorldEntity(assetpath, position, _rotation(rotation), flipped)
-    env.world_entities.append(entity)
+    entity = _spawn_entity(env, assetpath, position, _rotation(rotation), flipped)
+    if entity is None:
+        return Plaything()
+    if _is_crystal(assetpath):
+        return _CrystalSpawnHandle(env, entity)
     return Plaything()
+
+
+def _is_crystal(assetpath):
+    return assetpath.rsplit("/", 1)[-1].lower() in _CRYSTAL_ASSETS
+
+
+def _in_entity_bounds(env, position):
+    margin = 10
+    return (
+        -env.halfWidth - margin <= position[0] <= env.halfWidth + margin
+        and -env.halfHeight - margin <= position[1] <= env.halfHeight + margin
+    )
+
+
+def _spawn_entity(env, assetpath, position, rotation=0.0, flipped=False):
+    if not isinstance(assetpath, str) or not assetpath:
+        raise ValueError("entity asset path must be a non-empty string")
+    if not _in_entity_bounds(env, position):
+        return None
+    entity = WorldEntity(assetpath, position, rotation, flipped)
+    env.world_entities.append(entity)
+    return entity
+
+
+class _CrystalSpawnHandle:
+    __slots__ = ("_env", "_entity", "_finished")
+
+    def __init__(self, env, entity):
+        self._env = env
+        self._entity = entity
+        self._finished = False
+
+    def GetComponent(self, _component):
+        return self
+
+    def GenerationFinished(self):
+        if self._finished:
+            return
+        self._finished = True
+
+        theta = math.radians(self._entity.rotation)
+        up_x, up_y = -math.sin(theta), math.cos(theta)
+        block_x = int(
+            round(self._entity.position[0] + self._env.halfWidth - up_x * 2)
+        )
+        block_y = int(
+            round(self._entity.position[1] + self._env.halfHeight - up_y * 2)
+        )
+        if not (0 <= block_x < self._env.width and 0 <= block_y < self._env.height):
+            block = 0
+        else:
+            block = int(self._env.worldBlocks[block_x, block_y])
+        if block == 0:
+            self._env.world_entities.remove(self._entity)
+            return
+
+        flipped = _next_random(self._env, xs_value) > 0.5
+        color_base = (
+            (1.0, 0.0, 1.0, 1.0)
+            if _next_random(self._env, xs_value) < 0.5
+            else (0.0, 1.0, 1.0, 1.0)
+        )
+        color = [
+            float(color_base[0] * _next_random(self._env, xs_range_float, 0.9, 1.0)),
+            float(color_base[1] * _next_random(self._env, xs_range_float, 0.9, 1.0)),
+            float(color_base[2] * _next_random(self._env, xs_range_float, 0.9, 1.0)),
+            float(color_base[3]),
+        ]
+        light_intensity = float(
+            _next_random(self._env, xs_range_float, 0.25, 1.0)
+        )
+        self._entity.is_flipped = flipped
+        self._entity.position = (
+            self._entity.position[0] + up_x * _CRYSTAL_SPAWN_HEIGHT_OFFSET,
+            self._entity.position[1] + up_y * _CRYSTAL_SPAWN_HEIGHT_OFFSET,
+        )
+        self._entity.nbt.update(
+            {
+                "scale": [-1.0 if flipped else 1.0, 1.0, 1.0],
+                "color": color,
+                "lightIntensity": light_intensity,
+            }
+        )
 
 
 def _raycast_down(env, origin, distance):
@@ -566,11 +662,12 @@ def _place_entities(env, template, world_origin):
             continue
         pos = entry["position"]
         assetpath = entry.get("assetpath") or entry.get("id") or entry.get("name")
-        env.world_entities.append(
-            WorldEntity(
-                assetpath,
-                (world_origin.x + float(pos["x"]), world_origin.y + float(pos["y"])),
-                float(entry.get("rotation_deg", 0.0)),
-                float(entry.get("scale", {}).get("x", 1.0)) < 0,
-            )
+        entity = _spawn_entity(
+            env,
+            assetpath,
+            (world_origin.x + float(pos["x"]), world_origin.y + float(pos["y"])),
+            float(entry.get("rotation_deg", 0.0)),
+            float(entry.get("scale", {}).get("x", 1.0)) < 0,
         )
+        if entity is not None and _is_crystal(assetpath):
+            _CrystalSpawnHandle(env, entity).GenerationFinished()
