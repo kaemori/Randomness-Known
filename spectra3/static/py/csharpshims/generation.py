@@ -10,7 +10,6 @@ from .vectors import Vector2, Vector3
 from .fast_noise_lite import FastNoiseLite
 from .unity_random import xs_range_ambig, xs_range_float, xs_range_int, xs_value
 
-
 _CRYSTAL_ASSETS = {
     "crystalsmall",
     "crystalmassive",
@@ -18,7 +17,32 @@ _CRYSTAL_ASSETS = {
     "crystalmini",
     "crystalmedium",
 }
-_CRYSTAL_SPAWN_HEIGHT_OFFSET = 0.5
+_CRYSTAL_ENTITY_SPAWNOFFSET = {
+    "crystalsmall": 1,
+    "crystalmassive": 10,
+    "crystalbig": 4,
+    "crystalmini": 0,
+    "crystalmedium": 2,
+}
+_CRYSTAL_EFFECTS = (
+    ("crystalirradiated", 4),
+    ("crystalfragile", 20),
+    ("crystalgravity", 10),
+    ("crystalelectric", 4),
+    ("crystalburning", 8),
+    ("crystaltemperature", 8),
+    ("crystalseptic", 6),
+    ("crystalunstable", 10),
+    ("crystalmimic", 8),
+    ("crystalteleport", 10),
+    ("crystaldripping", 8),
+    ("crystalkinetic", 10),
+    ("crystalemp", 5),
+    ("crystalblinding", 3),
+    ("crystalmetamorphic", 16),
+    ("crystalhealing", 12),
+    ("crystalshy", 8),
+)
 
 
 def _position(value):
@@ -79,6 +103,31 @@ def _spawn_entity(env, assetpath, position, rotation=0.0, flipped=False):
     return entity
 
 
+def _roll_crystal_effects(env):
+    if _next_random(env, xs_value) < 0.7:
+        return []
+
+    total_weight = sum(weight for _, weight in _CRYSTAL_EFFECTS)
+    effects = []
+    while True:
+        selection = _next_random(env, xs_range_int, 0, total_weight)
+        cumulative_weight = 0
+        selected_effect = None
+        for effect, weight in _CRYSTAL_EFFECTS:
+            cumulative_weight += weight
+            if selection < cumulative_weight:
+                selected_effect = effect
+                break
+        if selected_effect is None:
+            raise RuntimeError("crystal effect weight selection is out of range")
+        if selected_effect in effects:
+            break
+        effects.append(selected_effect)
+        if _next_random(env, xs_value) < 0.66:
+            break
+    return effects
+
+
 class _CrystalSpawnHandle:
     __slots__ = ("_env", "_entity", "_finished")
 
@@ -97,12 +146,8 @@ class _CrystalSpawnHandle:
 
         theta = math.radians(self._entity.rotation)
         up_x, up_y = -math.sin(theta), math.cos(theta)
-        block_x = int(
-            round(self._entity.position[0] + self._env.halfWidth - up_x * 2)
-        )
-        block_y = int(
-            round(self._entity.position[1] + self._env.halfHeight - up_y * 2)
-        )
+        block_x = int(round(self._entity.position[0] + self._env.halfWidth - up_x * 2))
+        block_y = int(round(self._entity.position[1] + self._env.halfHeight - up_y * 2))
         if not (0 <= block_x < self._env.width and 0 <= block_y < self._env.height):
             block = 0
         else:
@@ -123,19 +168,20 @@ class _CrystalSpawnHandle:
             float(color_base[2] * _next_random(self._env, xs_range_float, 0.9, 1.0)),
             float(color_base[3]),
         ]
-        light_intensity = float(
-            _next_random(self._env, xs_range_float, 0.25, 1.0)
-        )
+        light_intensity = float(_next_random(self._env, xs_range_float, 0.25, 1.0))
         self._entity.is_flipped = flipped
+        crystal_asset = self._entity.assetpath.rsplit("/", 1)[-1].lower()
+        spawn_offset = _CRYSTAL_ENTITY_SPAWNOFFSET[crystal_asset]
         self._entity.position = (
-            self._entity.position[0] + up_x * _CRYSTAL_SPAWN_HEIGHT_OFFSET,
-            self._entity.position[1] + up_y * _CRYSTAL_SPAWN_HEIGHT_OFFSET,
+            self._entity.position[0] + up_x * spawn_offset,
+            self._entity.position[1] + up_y * spawn_offset,
         )
         self._entity.nbt.update(
             {
                 "scale": [-1.0 if flipped else 1.0, 1.0, 1.0],
                 "color": color,
                 "lightIntensity": light_intensity,
+                "effects": _roll_crystal_effects(self._env),
             }
         )
 
@@ -150,9 +196,7 @@ def _raycast_down(env, origin, distance):
     for cell_y in range(y, end_y - 1, -1):
         block = int(env.worldBlocks[x, cell_y])
         if 1 <= block <= 42:
-            return Plaything(
-                Vector2(x - env.halfWidth, cell_y - env.halfHeight)
-            )
+            return Plaything(Vector2(x - env.halfWidth, cell_y - env.halfHeight))
     return None
 
 
@@ -207,7 +251,9 @@ def _generate_block_circle(
             x = min(env.width - 1, max(0, int(block_pos.x - size + i)))
             y = min(env.height - 1, max(0, int(block_pos.y - size + j)))
             current = int(env.worldBlocks[x, y])
-            if not ((current > 0 and (not ignore_infinirock or current != 14)) or force):
+            if not (
+                (current > 0 and (not ignore_infinirock or current != 14)) or force
+            ):
                 continue
             env.worldBlocks[x, y] = block
 
@@ -345,9 +391,7 @@ class Environment:
         self.Resources = _Resources()
         self.GameObject = Plaything()
         self.Tilemap = Plaything()
-        self.utils_create = lambda *args, **kwargs: utils_create(
-            self, *args, **kwargs
-        )
+        self.utils_create = lambda *args, **kwargs: utils_create(self, *args, **kwargs)
         self.GenerateBlockCircle = lambda *args, **kwargs: _generate_block_circle(
             self, *args, **kwargs
         )
@@ -355,9 +399,7 @@ class Environment:
             self, pos, tile_id, radius
         )
         self.DrawLine = self._draw_line
-        self.DrawEmptyLine = lambda a, b, thickness: self._draw_line(
-            a, b, thickness, 0
-        )
+        self.DrawEmptyLine = lambda a, b, thickness: self._draw_line(a, b, thickness, 0)
         self.WorldToBlockPos = lambda pos: Vector2(
             round(pos.x + self.halfWidth), round(pos.y + self.halfHeight)
         )
@@ -376,9 +418,7 @@ class Environment:
         self.SetLoadingText = lambda word: None
         self.PlaceLiquids = self._place_liquids if place_liquids is not None else None
         self.as_dict = {
-            key: value
-            for key, value in vars(self).items()
-            if not key.startswith("_")
+            key: value for key, value in vars(self).items() if not key.startswith("_")
         }
         self.as_dict.update(
             {
@@ -406,7 +446,9 @@ class Environment:
             raise ValueError(f"solid tile ID out of range: {block}")
         self.worldBlocks[x, y] = block
 
-    def _generate_object_at_pos(self, pos, prefab, chance=1.0, gen_mode=False, *args, **kwargs):
+    def _generate_object_at_pos(
+        self, pos, prefab, chance=1.0, gen_mode=False, *args, **kwargs
+    ):
         path = prefab.path if isinstance(prefab, _PrefabReference) else prefab
         template = self._package.get("structures", {}).get(path)
         if template is None:
@@ -458,15 +500,13 @@ class Environment:
                     self.utils_create(
                         "experimentflesh",
                         position
-                        + Vector2.right
-                        * _next_random(self, xs_range_float, -3.0, 3.0),
+                        + Vector2.right * _next_random(self, xs_range_float, -3.0, 3.0),
                     )
             if _next_random(self, xs_range_float, 0.0, 1.0) < 0.8:
                 self.utils_create(
                     "internalorgans",
                     position
-                    + Vector2.right
-                    * _next_random(self, xs_range_float, -3.0, 3.0),
+                    + Vector2.right * _next_random(self, xs_range_float, -3.0, 3.0),
                 )
 
     def _generate_life_pods(self, amount):
@@ -509,24 +549,20 @@ class Environment:
                     self.utils_create(
                         "experimentflesh",
                         position
-                        + Vector2.right
-                        * _next_random(self, xs_range_float, -3.0, 3.0),
+                        + Vector2.right * _next_random(self, xs_range_float, -3.0, 3.0),
                     )
             if _next_random(self, xs_range_float, 0.0, 1.0) < 0.05:
                 self.utils_create(
                     "internalorgans",
                     position
-                    + Vector2.right
-                    * _next_random(self, xs_range_float, -3.0, 3.0),
+                    + Vector2.right * _next_random(self, xs_range_float, -3.0, 3.0),
                 )
             if _next_random(self, xs_range_float, 0.0, 1.0) < 0.5:
                 self.utils_create(
                     "LoreNote",
                     position
-                    + Vector2.right
-                    * _next_random(self, xs_range_float, -3.0, 3.0)
-                    + Vector2.up
-                    * _next_random(self, xs_range_float, -6.0, -1.0),
+                    + Vector2.right * _next_random(self, xs_range_float, -3.0, 3.0)
+                    + Vector2.up * _next_random(self, xs_range_float, -6.0, -1.0),
                 )
             if _next_random(self, xs_range_float, 0.0, 1.0) < 0.285:
                 self.utils_create(
@@ -631,9 +667,7 @@ def _place_template(env, template, origin, chance=1.0, child_index=None):
     tilemaps = template.get("tilemaps", ())
     if child_index is not None:
         selected = [
-            tilemap
-            for tilemap in tilemaps
-            if tilemap.get("child_index") == child_index
+            tilemap for tilemap in tilemaps if tilemap.get("child_index") == child_index
         ]
         if not selected and 0 <= child_index < len(tilemaps):
             selected = [tilemaps[child_index]]

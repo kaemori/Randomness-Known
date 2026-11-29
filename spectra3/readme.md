@@ -21,4 +21,4 @@ field = await noise(1024, 1024, seed=123, type=PERLIN, fractal=FBM, octaves=5)
 
 `field` is a NumPy array with shape `(width, height)`. `freq` can be a scalar or a NumPy frequency map with the same shape. The module exports `OPENSIMPLEX2`, `PERLIN`, `VALUE`, `CELLULAR`, `OPENSIMPLEX2S`, `NONE`, `FBM`, `RIDGED`, and `PINGPONG`.
 
-The serialized world model has one integer `worldblocks` grid: `0` is air, `1`-`42` are solid tile IDs, and `43+` are liquid tile IDs. `worldentities` is a separate list of records with an `assetpath`, a transform containing a two-dimensional position, degree rotation, and `isFlipped` flag, and an `nbt` object for entity-specific data such as crystal scale and color.
+The serialized world model has one integer `worldblocks` grid: `0` is air, `1`-`42` are solid tile IDs, and `43+` are liquid tile IDs. `worldentities` is a separate list of records with an `assetpath`, a transform containing a two-dimensional position, degree rotation, and `isFlipped` flag, and an `nbt` object for entity-specific data such as crystal scale, color, and a list of crystal effect names.
