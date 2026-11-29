@@ -24,18 +24,24 @@ PREFABS_PATH = RESOURCES_PATH
 _PREFAB_HEADER = re.compile(r"^--- !u!(\d+) &(-?\d+)(?: stripped)?\s*$", re.MULTILINE)
 _STRUCTURE_LOAD = re.compile(
     r"""Resources\.Load(?:<\s*GameObject\s*>)?\s*\("""
-    r"""\s*(?:GameObject\s*,\s*)?(['"])(.*?)\1"""
+    r"""\s*(?:GameObject\s*,\s*)?(['"])(.*?)\1(?!\s*\+)"""
 )
 
 BLOCKINFO = None
 GUID_TO_BLOCKID_LOOKUP = None
 
 
-def initialize():
+def initialize(casproject_path=None):
+    global PROJECT_PATH, ASSETS_PATH, RESOURCES_PATH, PREFABS_PATH
     global BLOCKINFO, GUID_TO_BLOCKID_LOOKUP
+    if casproject_path is not None:
+        PROJECT_PATH = Path(casproject_path).resolve()
+        ASSETS_PATH = PROJECT_PATH / "Assets"
+        RESOURCES_PATH = ASSETS_PATH / "Resources"
+        PREFABS_PATH = RESOURCES_PATH
     module_init(
         decom_path=ASSETS_PATH / "Scripts" / "Assembly-CSharp",
-        cache_path=PROJECT_PATH.parent / ".module_init_cache.pkl",
+        cache_path=Path(__file__).parent / ".module_init_cache.pkl",
     )
     BLOCKINFO = get_blockinfo()
     GUID_TO_BLOCKID_LOOKUP = texture_guid_lookup(RESOURCES_PATH, BLOCKINFO)
@@ -142,9 +148,55 @@ def _quat_to_z_degrees(rotation):
     return math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
 
 
+def _transform_relationships(by_fileid):
+    root_ids = set()
+    parent_ids = {}
+    child_indices = {}
+    for fileid, (_, document) in by_fileid.items():
+        transform = document.get("Transform")
+        if transform is None:
+            continue
+        parent_id = str(transform.get("m_Father", {}).get("fileID", "0"))
+        parent_ids[fileid] = parent_id
+        if parent_id == "0":
+            root_ids.add(fileid)
+        for index, child in enumerate(transform.get("m_Children", [])):
+            child_id = child.get("fileID")
+            if child_id is not None:
+                child_indices[str(child_id)] = index
+    return root_ids, parent_ids, child_indices
+
+
 def _extract_tilemaps(by_fileid, guid_to_blockid, filepath):
     tilemaps = []
     bounds = []
+    root_transform_ids, parent_ids, child_indices = _transform_relationships(
+        by_fileid
+    )
+    component_owners = {}
+    game_objects = {}
+    for game_object_id, (component_type, document) in by_fileid.items():
+        game_object = document.get("GameObject")
+        if component_type != "1" or game_object is None:
+            continue
+        component_ids = []
+        for component in game_object.get("m_Component", []):
+            reference = component.get("component", {})
+            component_id = reference.get("fileID")
+            if component_id is not None:
+                component_id = str(component_id)
+                component_ids.append(component_id)
+                component_owners[component_id] = game_object_id
+        transform_id = next(
+            (
+                component_id
+                for component_id in component_ids
+                if by_fileid.get(component_id, (None,))[0] == "4"
+            ),
+            None,
+        )
+        game_objects[game_object_id] = (component_ids, transform_id)
+
     for fileid, (_, document) in by_fileid.items():
         raw = document.get("Tilemap")
         if raw is None:
@@ -182,12 +234,32 @@ def _extract_tilemaps(by_fileid, guid_to_blockid, filepath):
             ) from exc
 
         tilemaps.append(tilemap)
-        bounds.append((x_low, y_low))
+        owner_id = component_owners.get(fileid)
+        transform_id = (
+            game_objects.get(owner_id, ((), None))[1] if owner_id is not None else None
+        )
+        transform = (
+            by_fileid.get(transform_id, (None, {}))[1].get("Transform", {})
+            if transform_id is not None
+            else {}
+        )
+        parent_id = parent_ids.get(transform_id, "0")
+        is_root = transform_id in root_transform_ids
+        child_index = (
+            child_indices[transform_id]
+            if parent_id in root_transform_ids
+            and transform_id in child_indices
+            else None
+        )
+        bounds.append((x_low, y_low, child_index, is_root))
     return tilemaps, bounds
 
 
 def _extract_entities(by_fileid, tilemap_bounds, filepath):
     entities = []
+    root_transform_ids, parent_ids, child_indices = _transform_relationships(
+        by_fileid
+    )
     for _, (component_type, document) in by_fileid.items():
         game_object = document.get("GameObject")
         if component_type != "1" or game_object is None:
@@ -201,6 +273,7 @@ def _extract_entities(by_fileid, tilemap_bounds, filepath):
                 component_ids.append(str(fileid))
 
         transform = None
+        transform_id = None
         box_collider = None
         entity_script = None
         ladder_script = None
@@ -211,6 +284,7 @@ def _extract_entities(by_fileid, tilemap_bounds, filepath):
             component_type, component_document = component_data
             if component_type == "4":
                 transform = component_document.get("Transform")
+                transform_id = component_id
             elif component_type == "61":
                 box_collider = component_document.get("BoxCollider2D")
             elif component_type == "114":
@@ -230,9 +304,11 @@ def _extract_entities(by_fileid, tilemap_bounds, filepath):
             )
 
         position = _as_float_vector(transform.get("m_LocalPosition", {}), "xyz")
-        if tilemap_bounds:
-            position["x"] -= tilemap_bounds[0][0]
-            position["y"] -= tilemap_bounds[0][1]
+        parent_id = parent_ids.get(transform_id, "0")
+        is_direct_child = parent_id in root_transform_ids
+        parent_child_index = (
+            child_indices.get(transform_id) if is_direct_child else None
+        )
         scale = _as_float_vector(
             transform.get("m_LocalScale", {}), "xyz", {"x": 1, "y": 1, "z": 1}
         )
@@ -250,6 +326,8 @@ def _extract_entities(by_fileid, tilemap_bounds, filepath):
             "position": position,
             "scale": scale,
             "rotation_deg": rotation,
+            "is_direct_child": is_direct_child,
+            "parent_child_index": parent_child_index,
         }
         if ladder_script is not None and box_collider is not None:
             tiling = box_collider.get("m_SpriteTilingProperty")
@@ -262,9 +340,11 @@ def _extract_entities(by_fileid, tilemap_bounds, filepath):
 
 def get_single_prefab(
     name,
-    prefabs_path=PREFABS_PATH,
+    prefabs_path=None,
     guid_to_blockid=None,
 ):
+    if prefabs_path is None:
+        prefabs_path = PREFABS_PATH
     prefabs_path = Path(prefabs_path).resolve()
     relative_name = Path(name)
     if relative_name.suffix != ".prefab":
@@ -293,20 +373,15 @@ def build_structure_package(resources, output_path):
         "structures": {},
     }
     for resource in sorted(set(resources)):
-        try:
-            tilemaps, entities, bounds = get_single_prefab(resource)
-        except FileNotFoundError:
-            tilemaps, entities, bounds = [], [], []
-        anchor_x, anchor_y = bounds[0] if bounds else (0, 0)
+        tilemaps, entities, bounds = get_single_prefab(resource)
         packaged["structures"][resource] = {
             "tilemaps": [
                 {
+                    "origin": {"x": int(tilemap_bounds[0]), "y": int(tilemap_bounds[1])},
+                    "child_index": tilemap_bounds[2],
+                    "is_root": tilemap_bounds[3],
                     "tiles": [
-                        [
-                            int(x + tilemap_bounds[0] - anchor_x),
-                            int(y + tilemap_bounds[1] - anchor_y),
-                            int(tilemap[x, y]),
-                        ]
+                        [int(x), int(y), int(tilemap[x, y])]
                         for x in range(tilemap.shape[0])
                         for y in range(tilemap.shape[1])
                         if int(tilemap[x, y]) >= 0
@@ -323,6 +398,8 @@ def build_structure_package(resources, output_path):
                     "scale": entity["scale"],
                     "rotation_deg": entity["rotation_deg"],
                     "length": entity["length"],
+                    "is_direct_child": entity["is_direct_child"],
+                    "parent_child_index": entity["parent_child_index"],
                 }
                 for entity in entities
             ],

@@ -10,7 +10,6 @@ from .state import WorldState
 from .run_settings import DEFAULT_PRESET, RunSettings
 from tools.liqfiller import place_liquids
 
-
 _FUNCTIONS = (
     "GenerateOres",
     "WorldGenerateStructures",
@@ -99,8 +98,7 @@ def _async_functions(source, names):
         if isinstance(node, ast.FunctionDef):
             body = list(node.body)
             if not any(
-                isinstance(statement, ast.Global)
-                and "xs_state" in statement.names
+                isinstance(statement, ast.Global) and "xs_state" in statement.names
                 for statement in body
             ):
                 body.insert(0, ast.Global(names=["xs_state"]))
@@ -123,8 +121,13 @@ def _terrain_runner(source, names):
     runner = ast.AsyncFunctionDef(
         name="_run_terrain",
         args=ast.arguments(
-            posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[],
-            kwarg=None, defaults=[]
+            posonlyargs=[],
+            args=[],
+            vararg=None,
+            kwonlyargs=[],
+            kw_defaults=[],
+            kwarg=None,
+            defaults=[],
         ),
         body=[ast.Global(names=["xs_state"]), *tree.body],
         decorator_list=[],
@@ -134,7 +137,7 @@ def _terrain_runner(source, names):
 
 
 def _resize_ice_map(image, width, height):
-    source = np.asarray(image, dtype=np.float32)[::-1] / 255.0
+    source = np.asarray(image, dtype=np.float32) / 255.0
     source_height, source_width, _ = source.shape
     x = np.arange(width, dtype=np.float32) / width * (source_width - 1)
     y = np.arange(height, dtype=np.float32) / height * (source_height - 1)
@@ -272,18 +275,26 @@ async def generate_layer(package, layer, width=1024, height=1024, seed="purr"):
 
         scope["PlaceLiquids"] = tracked_place_liquids
 
-    sources = {
-        name: package["Functions"][name][str(layer)]
-        for name in _FUNCTIONS
-    }
+    sources = {name: package["Functions"][name][str(layer)] for name in _FUNCTIONS}
+    compiled_functions = {}
+    exec_sources = {}
     for name in _FUNCTIONS:
         source = sources[name].replace("exit()", "return")
         tree = _async_functions(source, set(_FUNCTIONS))
-        exec(compile(tree, f"<{name}:{layer}>", "exec"), scope)
+        filename = f"{name}_{layer}.py"
+        compiled_functions[name] = compile(tree, f"<{name}:{layer}>", "exec")
+        exec_sources[filename] = ast.unparse(tree)
 
     terrain_source = package["WorldGenerateTerrain"][str(layer)]
     runner_tree = _terrain_runner(terrain_source, set(_FUNCTIONS))
-    exec(compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec"), scope)
+    compiled_terrain = compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec")
+    exec_sources[f"WorldGenerateTerrain_{layer}.py"] = ast.unparse(runner_tree)
+    from js import window
+
+    await window.saveExecSources(json.dumps({"files": exec_sources}))
+    for name in _FUNCTIONS:
+        exec(compiled_functions[name], scope)
+    exec(compiled_terrain, scope)
     await scope["_run_terrain"]()
     return world
 

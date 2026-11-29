@@ -8,6 +8,22 @@
       type="image/png"
       href="{{ url_for('static', filename='favicon.png') }}"
     />
+    <script>
+      (() => {
+        const editableSelector =
+          "input, textarea, select, [contenteditable='true']";
+        for (const eventName of ["keydown", "keypress", "keyup"]) {
+          document.addEventListener(eventName, (event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest(editableSelector)
+            ) {
+              event.stopImmediatePropagation();
+            }
+          });
+        }
+      })();
+    </script>
     <script src="{{ url_for('static', filename='js/gpu_fnl.js') }}"></script>
     <script src="{{ url_for('static', filename='pyodide/pyodide.js') }}"></script>
   </head>
@@ -16,7 +32,7 @@
     <select id="layer-select">
       {% for layer in range(11) %}
         <option value="{{ layer }}" {% if layer == 10 %}selected{% endif %}>
-          {{ layer }}
+          {{ layer + 1 }}
         </option>
       {% endfor %}
     </select>
@@ -27,7 +43,10 @@
     <button id="run-btn" type="button" disabled>Loading...</button>
     <pre id="output"></pre>
 
-    <canvas id="terrain_canvas"></canvas>
+    <canvas id="canvas" tabindex="0"></canvas>
+    <pre>
+r to reset view, f to find block (type in id), g to highlight all such blocks</pre>
+    <pre>q to force detailed drawing, e to toggle entity layering</pre>
 
     <script
       id="py-loader"

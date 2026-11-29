@@ -42,14 +42,14 @@ struct_raw = structure_shorthand(
     )
 )
 
-struct = get_layer(struct_raw, 4)
+struct = get_layer(struct_raw, 2)
 
 with open(r"wawa.py", "w") as f:
     print(struct, file=f)
 
-dropcap_raw = getfunc_as_py("WorldGeneration", "GenerateDropCapsules")
-dropcap = structure_shorthand(dropcap_raw)
-print(dropcap)
+# dropcap_raw = getfunc_as_py("WorldGeneration", "GenerateDropCapsules")
+# dropcap = structure_shorthand(dropcap_raw)
+# print(dropcap)
 
 
 # with open(r"wawa.py", "w") as f:

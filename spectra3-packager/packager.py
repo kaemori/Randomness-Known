@@ -1,10 +1,14 @@
+import argparse
 import ast
 import pickle
 import shutil
 import textwrap
 from pathlib import Path
 
-from cparser.csfunc import getfunc_as_py
+import numpy as np
+from PIL import Image
+
+from cparser.csfunc import getfunc, getfunc_as_py
 from cparser.splitter import (
     collapse_biome_depth,
     find_dispatch,
@@ -18,6 +22,8 @@ ROOT = Path(__file__).parent
 OUTPUT_DIR = ROOT
 SPECTRA3_DIR = ROOT.parent / "spectra3" / "static" / "py"
 LAYERS = tuple(range(11))
+
+
 def _validate_python(source, name):
     try:
         ast.parse(source, filename=name)
@@ -25,11 +31,29 @@ def _validate_python(source, name):
         raise ValueError(f"Invalid generated Python for {name}: {exc}") from exc
 
 
-def build_package():
-    initialize()
-    terrain_source = getfunc_as_py(
-        "WorldGeneration", "WorldGenerateTerrain"
-    ).replace("UpdateWorld()", "")
+def build_package(casproject_path=None):
+    casproject_path = Path(casproject_path or ROOT / "casproject").resolve()
+    initialize(casproject_path)
+    terrain_source = getfunc_as_py("WorldGeneration", "WorldGenerateTerrain")
+    for old, new in (
+        ("UpdateWorld()", ""),
+        (
+            "utils_create('Special/marbleBackground', BlockToWorldPos(Vector2Int(num16, num17)), xs_value() * 360.0)",
+            "xs_value()",
+        ),
+        (
+            "iceMap.GetPixelBilinear(i / width, num34 / height)",
+            "iceMap[i, num34]",
+        ),
+        ("pixelBilinear.r", "pixelBilinear[0]"),
+        ("pixelBilinear.g", "pixelBilinear[1]"),
+        ("pixelBilinear.b", "pixelBilinear[2]"),
+        (
+            "pixelBilinear == Color.green",
+            "pixelBilinear[0] == 0.0 and pixelBilinear[1] == 1.0 and pixelBilinear[2] == 0.0",
+        ),
+    ):
+        terrain_source = terrain_source.replace(old, new)
     raw_structure_source = getfunc_as_py(
         "WorldGeneration", "WorldGenerateStructures", as_func=True
     ).replace("OverrideSceneType.None", "None")
@@ -38,6 +62,9 @@ def build_package():
     raw_sources = {
         "GenerateOres": getfunc_as_py(
             "WorldGeneration", "GenerateOres", as_func=True
+        ).replace(
+            "def GenerateOres(forceTitanium):",
+            "def GenerateOres(forceTitanium=False):",
         ),
         "WorldGenerateStructures": structure_source,
         "GenerateTree": getfunc_as_py(
@@ -50,14 +77,27 @@ def build_package():
             "WorldGeneration", "GenerateDropCapsules", as_func=True
         ),
     }
-    structure_resources = get_resource_set(
-        "\n".join(
-            (terrain_source, raw_structure_source, *(
-                source
-                for name, source in raw_sources.items()
-                if name != "WorldGenerateStructures"
-            ))
-        )
+    pod_sources = "\n".join(
+        getfunc("WorldGeneration", function_name)
+        for function_name in ("GenerateCollapsedPods", "GenerateLifePods")
+    )
+    resource_sources = [terrain_source, raw_structure_source]
+    resource_sources.extend(
+        source
+        for name, source in raw_sources.items()
+        if name != "WorldGenerateStructures"
+    )
+    resource_sources.append(pod_sources)
+    structure_resources = get_resource_set("\n".join(resource_sources))
+    structure_resources.update(
+        {
+            "magazinebase",
+            "riflemagazine",
+            "smallmagazine",
+            "trader1",
+            "trader2",
+            "trader3",
+        }
     )
     for function_name in (
         "WorldGenerateStructures",
@@ -97,11 +137,18 @@ def build_package():
     structure_package_path = OUTPUT_DIR / "structures.pkg"
     build_structure_package(structure_resources, structure_package_path)
 
+    ice_map_path = casproject_path / "Assets" / "Texture2D" / "icemap.png"
+    if not ice_map_path.is_file():
+        raise FileNotFoundError(f"Required ice biome texture is missing: {ice_map_path}")
+    with Image.open(ice_map_path) as image:
+        ice_map = np.asarray(image.convert("RGB"), dtype=np.uint8)[::-1].copy()
+
     packaged = {
         "format": "spectra3-terrgen-v1",
         "layers": list(LAYERS),
         "WorldGenerateTerrain": terrain_layers,
         "Functions": function_layers,
+        "iceMap": ice_map,
     }
     terrain_package_path = OUTPUT_DIR / "terrgen.pkg"
     with terrain_package_path.open("wb") as package_file:
@@ -114,4 +161,13 @@ def build_package():
 
 
 if __name__ == "__main__":
-    build_package()
+    parser = argparse.ArgumentParser(
+        description="Build the spectra3 terrain and structure packages."
+    )
+    parser.add_argument(
+        "--casproject",
+        type=Path,
+        default=ROOT / "casproject",
+        help="Path to the decompiled CAS project containing Assets/",
+    )
+    build_package(parser.parse_args().casproject)
