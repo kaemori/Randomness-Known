@@ -185,10 +185,12 @@ def load_packages(terrain_path="terrgen.pkg", structures_path="structures.pkg"):
     return terrain
 
 
-async def generate_layer(package, layer, width=1024, height=1024, seed="purr"):
+async def generate_layer(
+    package, layer, width=1024, height=1024, seed="purr", runsettings=DEFAULT_PRESET
+):
     if layer not in package.get("layers", ()):
         raise ValueError(f"Terrain package does not contain layer {layer}")
-    settings = RunSettings.from_preset_str(DEFAULT_PRESET)
+    settings = RunSettings.from_preset_str(runsettings)
     world = WorldState.create(
         biome_depth=layer,
         width=width,

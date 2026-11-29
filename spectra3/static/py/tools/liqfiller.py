@@ -3,16 +3,10 @@ from math import ceil
 
 
 def ensure_fillnet(env):
-    """No-op: correctness requires a live, seed- and liquid-state-dependent
-    walk, so no global cache can validly replace it. Kept for API parity."""
     pass
 
 
 def _flood_fill_down(env, x0, y0, max_count):
-    """Iterative, pyodide-safe port of FloodFillDown. Preserves the original's
-    exact DFS push order (+x, -x, -y) so early termination (counter > max_count
-    stops further branching) truncates to the same cell set as the recursive
-    C# version, not just an equivalent-size different set."""
     W, H = env.width, env.height
     visited = np.zeros((W, H), dtype=bool)
     blocks = env.worldBlocks
@@ -32,12 +26,11 @@ def _flood_fill_down(env, x0, y0, max_count):
 
         count += 1
         if count > max_count:
-            continue  # matches original: cell not visited/added, no further branching
+            continue
 
         visited[x, y] = True
         fill_list.append((x, y))
 
-        # push in reverse so pop order matches recursive call order: +x, -x, y-1
         stack.append((x, y - 1))
         stack.append((x - 1, y))
         stack.append((x + 1, y))
