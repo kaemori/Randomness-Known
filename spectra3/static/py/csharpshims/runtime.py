@@ -193,6 +193,7 @@ async def generate_layer(
     seed="purr",
     runsettings=DEFAULT_PRESET,
     is_merc_run=False,
+    _consolelog=print,
 ):
     if layer not in package.get("layers", ()):
         raise ValueError(f"Terrain package does not contain layer {layer}")
@@ -206,6 +207,7 @@ async def generate_layer(
         run_settings=settings,
         random_state=splitmix64(seed),
         force_merc_run=is_merc_run,
+        _consolelog=_consolelog,
     )
     env = Environment(world, package)
     scope = env.as_dict

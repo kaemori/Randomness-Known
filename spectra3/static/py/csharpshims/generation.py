@@ -724,6 +724,7 @@ def try_generate_specific(
 
 
 def _place_template(env, template, origin, chance=1.0, child_index=None):
+    # env._consolelog(template)
     tilemaps = template.get("tilemaps", ())
     if child_index is not None:
         selected = [

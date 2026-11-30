@@ -12,6 +12,7 @@ FLUID_IDS_TO_IMAGE = {
     44: "lumalgae.png",
     45: "oil.png",
     46: "sap.png",
+    48: "magma.png",
     49: "redsludge.png",
 }
 BLOCK_ID_TO_BLOCK = {
@@ -59,7 +60,7 @@ BLOCK_ID_TO_BLOCK = {
     41: "mush",
     42: "indestructiblealloy",
 }
-FLUID_ALPHA = 50
+FLUID_ALPHA = 90
 STATUS_BACKGROUND = (20, 20, 30)
 TILE_SIZE = 8
 DETAIL_THRESHOLD = 4.0

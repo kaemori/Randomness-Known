@@ -42,7 +42,12 @@ async def handle_generate_start(_event):
     try:
         package = load_packages()
         world = await generate_layer(
-            package, layer, seed=seed, runsettings=runsettings, is_merc_run=True
+            package,
+            layer,
+            seed=seed,
+            runsettings=runsettings,
+            is_merc_run=True,
+            _consolelog=consolelog,
         )
         renderer.set_world(world)
         consolelog(str(world_summary(world)))
