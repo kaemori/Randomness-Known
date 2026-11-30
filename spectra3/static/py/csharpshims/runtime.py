@@ -186,7 +186,13 @@ def load_packages(terrain_path="terrgen.pkg", structures_path="structures.pkg"):
 
 
 async def generate_layer(
-    package, layer, width=1024, height=1024, seed="purr", runsettings=DEFAULT_PRESET
+    package,
+    layer,
+    width=1024,
+    height=1024,
+    seed="purr",
+    runsettings=DEFAULT_PRESET,
+    is_merc_run=False,
 ):
     if layer not in package.get("layers", ()):
         raise ValueError(f"Terrain package does not contain layer {layer}")
@@ -199,8 +205,9 @@ async def generate_layer(
         chunk_height=16,
         run_settings=settings,
         random_state=splitmix64(seed),
+        force_merc_run=is_merc_run,
     )
-    env = Environment(world, package, place_liquids=place_liquids)
+    env = Environment(world, package)
     scope = env.as_dict
     scope["iceMap"] = _resize_ice_map(package["iceMap"], width, height)
     scope["iceGenCurve"] = iceGenCurve
@@ -267,15 +274,31 @@ async def generate_layer(
         return result
 
     scope["GenerateObjectAtPos"] = tracked_generate_object_at_pos
-    if env.PlaceLiquids is not None:
-        place_liquids_call = env.PlaceLiquids
+    place_liquids_call = env.PlaceLiquids
 
-        def tracked_place_liquids(*args, **kwargs):
-            result = place_liquids_call(*args, **kwargs)
-            scope["xs_state"] = tuple(env.xs_state)
-            return result
+    def tracked_place_liquids(*args, **kwargs):
+        result = place_liquids_call(*args, **kwargs)
+        scope["xs_state"] = tuple(env.xs_state)
+        return result
 
-        scope["PlaceLiquids"] = tracked_place_liquids
+    scope["PlaceLiquids"] = tracked_place_liquids
+
+    generate_world_borders = env.WorldGenerateWorldBorders
+
+    def tracked_generate_world_borders():
+        result = generate_world_borders()
+        scope["xs_state"] = tuple(env.xs_state)
+        return result
+
+    scope["WorldGenerateWorldBorders"] = tracked_generate_world_borders
+    place_chip = env.WorldPlaceChip
+
+    def tracked_place_chip():
+        result = place_chip()
+        scope["xs_state"] = tuple(env.xs_state)
+        return result
+
+    scope["WorldPlaceChip"] = tracked_place_chip
 
     sources = {name: package["Functions"][name][str(layer)] for name in _FUNCTIONS}
     compiled_functions = {}
@@ -298,6 +321,8 @@ async def generate_layer(
         exec(compiled_functions[name], scope)
     exec(compiled_terrain, scope)
     await scope["_run_terrain"]()
+    scope["WorldGenerateWorldBorders"]()
+    scope["WorldPlaceChip"]()
     return world
 
 

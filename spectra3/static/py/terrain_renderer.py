@@ -7,6 +7,14 @@ import pygame
 
 BACKGROUND = (25, 25, 35)
 FLUID_COLOR = (34, 51, 85)
+FLUID_IDS_TO_IMAGE = {
+    43: "groundwater.png",
+    44: "lumalgae.png",
+    45: "oil.png",
+    46: "sap.png",
+    49: "redsludge.png",
+}
+FLUID_ALPHA = 50
 STATUS_BACKGROUND = (20, 20, 30)
 TILE_SIZE = 8
 DETAIL_THRESHOLD = 4.0
@@ -17,10 +25,13 @@ if not ASSET_ROOT.exists():
 
 
 class TerrainRenderer:
-    def __init__(self, window_size=(400, 300)):
+    def __init__(self, window_size=(400, 300), consolelog=print):
+        self.consolelog = consolelog
+        self._warned = set()
+
         pygame.init()
         self.screen = pygame.display.set_mode(window_size)
-        pygame.display.set_caption("Spectra 3 Terrain")
+        pygame.display.set_caption("Spectra 3")
         self._entities_below = True
         self._force_draw_detail = False
         self.font = pygame.font.Font(None, 18)
@@ -42,8 +53,25 @@ class TerrainRenderer:
         self.highlight_all = False
         self.running = True
         self.blockinfo, self.tile_atlas, self.color_lut = self._load_assets()
+        self.liquid_atlas = self._load_liquid_images()
+        self.liquid_colors = {
+            liquid_id: image.mean(axis=(0, 1)).astype(np.uint8)
+            for liquid_id, image in self.liquid_atlas.items()
+        }
         self.entity_images = self._load_entity_images()
         self.icon_cache = {}
+        self.allow_interact = True
+
+        self._terrain_surface = None
+        self._terrain_state = None
+        self._terrain_offset = (0.0, 0.0)
+
+        self.consolelog("<renderer> Hello from the canvas!")
+
+    def _warn_once(self, key, message):
+        if key not in self._warned:
+            self._warned.add(key)
+            self.consolelog(message)
 
     def _load_assets(self):
         manifest_path = ASSET_ROOT / "manifest.json"
@@ -74,6 +102,15 @@ class TerrainRenderer:
                 blockinfo[block_id] = f"unknown({block_id})"
         colors = np.mean(atlas, axis=(1, 2)).astype(np.uint8)
         return blockinfo, atlas, colors
+
+    def _load_liquid_images(self):
+        liquid_atlas = {}
+        for liquid_id, filename in FLUID_IDS_TO_IMAGE.items():
+            image_path = ASSET_ROOT / "liquids" / filename
+            image = pygame.image.load(str(image_path)).convert_alpha()
+            image = pygame.transform.smoothscale(image, (TILE_SIZE, TILE_SIZE))
+            liquid_atlas[liquid_id] = pygame.surfarray.array3d(image)
+        return liquid_atlas
 
     @staticmethod
     def _fallback_tile(block_id):
@@ -119,6 +156,7 @@ class TerrainRenderer:
     def _load_entity_images(self):
         manifest_path = ASSET_ROOT / "manifest.json"
         if not manifest_path.exists():
+            self.consolelog(f"<renderer> manifest not found!")
             return {}
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         image_dir = ASSET_ROOT / "entities"
@@ -129,9 +167,12 @@ class TerrainRenderer:
                 images[name.lower()] = pygame.image.load(
                     str(image_path)
                 ).convert_alpha()
+            elif image_path != "back":
+                self.consolelog(f"<renderer> missing image for {image_path}")
         return images
 
     def set_world(self, world):
+        self._warned.clear()
         self.world = world
         self.blocks = np.asarray(world.world_blocks)
         self.entities = getattr(world, "world_entities", []) or []
@@ -141,20 +182,25 @@ class TerrainRenderer:
         self.search_cache_id = None
         self.fit_to_window()
 
-    def fit_to_window(self):
+    def fit_to_window(self, _reset_zoom=True):
         if self.blocks is None:
             return
         screen_width, screen_height = self.screen.get_size()
         world_width, world_height = self.blocks.shape
-        self.zoom = max(
-            min(screen_width / world_width, screen_height / world_height), 1 / 64
-        )
+        if _reset_zoom:
+            self.zoom = max(
+                min(screen_width / world_width, screen_height / world_height), 1 / 64
+            )
         self.offset_x = (world_width - screen_width / self.zoom) / 2
         self.offset_y = (world_height - screen_height / self.zoom) / 2
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
             self.running = False
+
+        if not self.allow_interact:
+            return
+
         elif event.type == pygame.KEYDOWN:
             self._handle_key(event)
         elif event.type == pygame.MOUSEBUTTONDOWN:
@@ -230,11 +276,71 @@ class TerrainRenderer:
             return
 
         screen_width, screen_height = self.screen.get_size()
-        world_width, world_height = self.blocks.shape
-        world_x_float = self.offset_x + np.arange(screen_width) / self.zoom
-        world_y_float = (
-            self.offset_y + (screen_height - 1 - np.arange(screen_height)) / self.zoom
+        self._update_terrain_surface(screen_width, screen_height)
+
+        if self._entities_below:
+            self._draw_entities(screen_width, screen_height)
+        self.screen.blit(self._terrain_surface, (0, 0))
+        if not self._entities_below:
+            self._draw_entities(screen_width, screen_height)
+        self._draw_debug_crosses(screen_width, screen_height)
+        self._draw_search(screen_width, screen_height)
+        self._draw_entity_status()
+        self._draw_status(self._status_text())
+        pygame.display.flip()
+
+    def _update_terrain_surface(self, screen_width, screen_height):
+        detail_mode = self._force_draw_detail or self.zoom >= DETAIL_THRESHOLD
+        state = (self.zoom, screen_width, screen_height, id(self.blocks), detail_mode)
+
+        if self._terrain_surface is None or state != self._terrain_state:
+            self._terrain_surface = self._render_terrain_rect(
+                screen_width, screen_height
+            )
+            self._terrain_state = state
+            self._terrain_offset = (self.offset_x, self.offset_y)
+            return
+
+        old_offset_x, old_offset_y = self._terrain_offset
+        dx = round((old_offset_x - self.offset_x) * self.zoom)
+        dy = round((self.offset_y - old_offset_y) * self.zoom)
+        if dx == 0 and dy == 0:
+            return
+        if abs(dx) >= screen_width or abs(dy) >= screen_height:
+            self._terrain_surface = self._render_terrain_rect(
+                screen_width, screen_height
+            )
+            self._terrain_state = state
+            self._terrain_offset = (self.offset_x, self.offset_y)
+            return
+
+        self._terrain_surface.scroll(dx, dy)
+        if dx > 0:
+            self._paint_terrain_rect(0, dx, 0, screen_height, screen_height)
+        elif dx < 0:
+            self._paint_terrain_rect(
+                screen_width + dx, screen_width, 0, screen_height, screen_height
+            )
+        if dy > 0:
+            self._paint_terrain_rect(0, screen_width, 0, dy, screen_height)
+        elif dy < 0:
+            self._paint_terrain_rect(
+                0, screen_width, screen_height + dy, screen_height, screen_height
+            )
+
+        self._terrain_offset = (
+            old_offset_x - dx / self.zoom,
+            old_offset_y + dy / self.zoom,
         )
+
+    def _compute_terrain_block(
+        self, col_start, col_end, row_start, row_end, screen_height
+    ):
+        world_width, world_height = self.blocks.shape
+        cols = np.arange(col_start, col_end)
+        rows = np.arange(row_start, row_end)
+        world_x_float = self.offset_x + cols / self.zoom
+        world_y_float = self.offset_y + (screen_height - 1 - rows) / self.zoom
         world_x = np.floor(world_x_float).astype(np.intp)
         world_y = np.floor(world_y_float).astype(np.intp)
         visible_x = (world_x >= 0) & (world_x < world_width)
@@ -243,7 +349,8 @@ class TerrainRenderer:
         np.clip(world_y, 0, world_height - 1, out=world_y)
         ids = self.blocks[world_x[:, None], world_y[None, :]]
 
-        if self._force_draw_detail or self.zoom >= DETAIL_THRESHOLD:
+        detail_mode = self._force_draw_detail or self.zoom >= DETAIL_THRESHOLD
+        if detail_mode:
             frac_x = world_x_float - np.floor(world_x_float)
             frac_y = world_y_float - np.floor(world_y_float)
             tile_x = np.minimum((frac_x * TILE_SIZE).astype(np.intp), TILE_SIZE - 1)
@@ -257,24 +364,86 @@ class TerrainRenderer:
         else:
             pixels = self.color_lut[np.minimum(ids, len(self.color_lut) - 1)].copy()
         pixels[ids >= 43] = FLUID_COLOR
-        if self._entities_below:
-            self._draw_entities(screen_width, screen_height)
-        terrain_layer = pygame.Surface(
-            (screen_width, screen_height), pygame.SRCALPHA, 32
+
+        present_liquids = np.unique(ids[ids >= 43])
+        if detail_mode:
+            for liquid_id in present_liquids:
+                image = self.liquid_atlas.get(int(liquid_id))
+                if image is None:
+                    continue
+                mask = ids == liquid_id
+                texture_pixels = image[tile_x[:, None], tile_y[None, :]]
+                pixels[mask] = texture_pixels[mask]
+        else:
+            for liquid_id in present_liquids:
+                color = self.liquid_colors.get(int(liquid_id))
+                if color is not None:
+                    pixels[ids == liquid_id] = color
+
+        visible = visible_x[:, None] & visible_y[None, :]
+        alpha = np.where(
+            (ids >= 43) & visible,
+            FLUID_ALPHA,
+            ((ids != 0) & visible).astype(np.uint8) * 255,
+        ).astype(np.uint8)
+        return pixels, alpha
+
+    def _render_terrain_rect(self, screen_width, screen_height):
+        pixels, alpha = self._compute_terrain_block(
+            0, screen_width, 0, screen_height, screen_height
         )
-        pygame.surfarray.blit_array(terrain_layer, pixels)
-        opaque = (ids != 0) & visible_x[:, None] & visible_y[None, :]
-        alpha = pygame.surfarray.pixels_alpha(terrain_layer)
-        alpha[:] = opaque.astype(np.uint8) * 255
-        del alpha
-        self.screen.blit(terrain_layer, (0, 0))
-        if not self._entities_below:
-            self._draw_entities(screen_width, screen_height)
-        self._draw_debug_crosses(screen_width, screen_height)
-        self._draw_search(screen_width, screen_height)
-        self._draw_entity_status()
-        self._draw_status(self._status_text())
-        pygame.display.flip()
+        surface = pygame.Surface((screen_width, screen_height), pygame.SRCALPHA, 32)
+        pygame.surfarray.blit_array(surface, pixels)
+        surface_alpha = pygame.surfarray.pixels_alpha(surface)
+        surface_alpha[:] = alpha
+        del surface_alpha
+        return surface
+
+    def _paint_terrain_rect(
+        self, col_start, col_end, row_start, row_end, screen_height
+    ):
+        if col_end <= col_start or row_end <= row_start:
+            return
+        pixels, alpha = self._compute_terrain_block(
+            col_start, col_end, row_start, row_end, screen_height
+        )
+        sub = self._terrain_surface.subsurface(
+            (col_start, row_start, col_end - col_start, row_end - row_start)
+        )
+        pygame.surfarray.blit_array(sub, pixels)
+        sub_alpha = pygame.surfarray.pixels_alpha(sub)
+        sub_alpha[:] = alpha
+        del sub_alpha
+
+    def _entity_position(self, entity):
+        if isinstance(entity, dict):
+            asset = entity.get("assetpath") or entity.get("id") or entity.get("name")
+            transform = entity.get("transform", {})
+            position = transform.get("position", entity.get("position", ()))
+        else:
+            asset = getattr(entity, "assetpath", None)
+            position = getattr(entity, "position", ())
+
+        if not asset:
+            self._warn_once(
+                ("no-asset", id(entity)),
+                f"entity has no assetpath: {str(entity)[:120]}",
+            )
+            return None
+
+        if isinstance(position, dict):
+            position = (position.get("x", 0), position.get("y", 0))
+        if not position or len(position) < 2:
+            return None
+        asset_name = Path(str(asset)).stem.lower()
+        image = self.entity_images.get(asset_name)
+        if image is None:
+            self._warn_once(
+                ("no-texture", asset_name),
+                f"no texture for entity '{asset_name}'",
+            )
+            return None
+        return asset_name, image, float(position[0]), float(position[1])
 
     def _entity_data(self, entity):
         if isinstance(entity, dict):
@@ -324,7 +493,25 @@ class TerrainRenderer:
         self.hovered_entity = None
         scale = self.zoom / TILE_SIZE
         ww, wh = self.blocks.shape
+        half_w, half_h = ww / 2 + 1, wh / 2 + 1
+
+        margin = 8
+        visible_left = self.offset_x - half_w - margin
+        visible_right = self.offset_x + screen_width / self.zoom - half_w + margin
+        visible_bottom = self.offset_y - half_h - margin
+        visible_top = self.offset_y + screen_height / self.zoom - half_h + margin
+
         for entity in self.entities:
+            quick = self._entity_position(entity)
+            if quick is None:
+                continue
+            _, _, raw_x, raw_y = quick
+            if not (
+                visible_left <= raw_x <= visible_right
+                and visible_bottom <= raw_y <= visible_top
+            ):
+                continue
+
             data = self._entity_data(entity)
             if data is None:
                 continue
@@ -343,8 +530,8 @@ class TerrainRenderer:
             image = self.entity_images.get(name)
             if image is None:
                 continue
-            world_x += ww / 2 + 1
-            world_y += wh / 2 + 1
+            world_x += half_w
+            world_y += half_h
             width = max(round(image.get_width() * scale * scale_x), 2)
             height = max(round(image.get_height() * scale * scale_y), 2)
             cache_key = (
@@ -431,20 +618,17 @@ class TerrainRenderer:
             lines[-1] = last_line + "..."
         labels = [self.font.render(line, True, (235, 235, 240)) for line in lines]
         line_height = self.font.get_linesize()
-        panel = pygame.Rect(
+        content_width = max(label.get_width() for label in labels)
+        content_height = len(labels) * line_height
+        bounds = pygame.Rect(
             8,
-            self.screen.get_height() - 42 - len(labels) * line_height,
-            min(
-                max(label.get_width() for label in labels) + 12,
-                max(self.screen.get_width() - 16, 1),
-            ),
-            len(labels) * line_height + 8,
+            self.screen.get_height() - 42 - content_height,
+            min(content_width, max(self.screen.get_width() - 16, 1)),
+            content_height,
         )
-        pygame.draw.rect(self.screen, STATUS_BACKGROUND, panel)
+        pygame.draw.rect(self.screen, STATUS_BACKGROUND, bounds.inflate(12, 8))
         for index, label in enumerate(labels):
-            self.screen.blit(
-                label, (panel.left + 6, panel.top + 4 + index * line_height)
-            )
+            self.screen.blit(label, (bounds.left, bounds.top + index * line_height))
 
     def _draw_debug_crosses(self, screen_width, screen_height):
         arm = max(4, round(self.zoom * 2))
@@ -517,13 +701,13 @@ class TerrainRenderer:
             )
         )
         if self.cursor_block is None:
-            text = f"zoom={self.zoom:.2f}px/block  mode={mode}  R fit  drag pan  wheel zoom"
+            text = f"zoom={self.zoom:.2f}px/block  mode={mode}"
         else:
             x, y = self.cursor_block
             block_id = int(self.blocks[x, y])
             tile_name = self.blockinfo.get(block_id, f"unknown({block_id})")
             if block_id >= 43:
-                tile_name = f"liquid {block_id}"
+                tile_name = FLUID_IDS_TO_IMAGE[block_id].split(".")[0]
             text = f"zoom={self.zoom:.2f}px/block  pos=({x},{y})  tile={tile_name} ({block_id})  mode={mode}"
         if self.search_mode:
             text += f"  |  F search id: {self.search_text or '__'}  G highlight"
@@ -535,6 +719,8 @@ class TerrainRenderer:
                     text += "  move cursor over world"
                 else:
                     text += f"  nearest=({target[0]},{target[1]})"
+        if not self.allow_interact:
+            text += "    (interaction disabled)"
         return text
 
     def _draw_status(self, text):

@@ -1,3 +1,9 @@
+const generation_console = document.getElementById("generation-console");
+function consolelog(text) {
+  generation_console.value += text + "\n";
+  generation_console.scrollTop = generation_console.scrollHeight;
+}
+
 async function initPyodideApp() {
   const loaderTag = document.getElementById("py-loader");
   const indexURL = loaderTag.dataset.indexUrl;
@@ -18,6 +24,8 @@ async function initPyodideApp() {
     "vectors.py",
   ];
 
+  generation_console.value = "";
+  consolelog("Loading files...");
   const [
     pyodide,
     terrRendRes,
@@ -72,6 +80,10 @@ async function initPyodideApp() {
       url: `/static/terrain-assets/entities/${name}.png`,
       path: `/home/pyodide/terrain-assets/entities/${name}.png`,
     })),
+    ...assetManifest.liquids.map((name) => ({
+      url: `/static/terrain-assets/liquids/${name}.png`,
+      path: `/home/pyodide/terrain-assets/liquids/${name}.png`,
+    })),
   ];
   const assetResponses = await Promise.all(
     assetFiles.map(({ url }) => fetch(url)),
@@ -83,6 +95,7 @@ async function initPyodideApp() {
     assetFiles[index].bytes = new Uint8Array(await response.arrayBuffer());
   }
   pyodide.FS.mkdirTree("/home/pyodide/terrain-assets/entities");
+  pyodide.FS.mkdirTree("/home/pyodide/terrain-assets/liquids");
   pyodide.FS.writeFile(
     "/home/pyodide/terrain-assets/manifest.json",
     JSON.stringify(assetManifest),
@@ -111,6 +124,7 @@ async function initPyodideApp() {
     );
   }
 
+  consolelog("Loading modules...");
   await pyodide.loadPackage("numpy");
   await pyodide.loadPackage("scipy");
   await pyodide.loadPackage("pygame-ce");
@@ -143,13 +157,13 @@ async function initPyodideApp() {
     }
   };
 
+  consolelog("Initializing canvas...");
   await pyodide.runPythonAsync(await mainRes.text());
 }
 
 initPyodideApp().catch((error) => {
-  const output = document.getElementById("output");
-  if (output) {
-    output.innerText = `Initialization failed: ${error.message}`;
+  if (generation_console) {
+    consolelog(`Initialization failed: ${error.message}`);
   }
   console.error(error);
 });

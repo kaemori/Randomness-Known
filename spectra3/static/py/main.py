@@ -1,4 +1,5 @@
 import asyncio
+import binascii
 import json
 
 from js import HTMLButtonElement, document
@@ -10,46 +11,100 @@ from csharpshims.runtime import (
     load_packages,
     world_summary,
 )
+from csharpshims.generation import Environment
 from csharpshims.run_settings import RunSettings, DEFAULT_PRESET
+from csharpshims.state import WorldState
+from csharpshims.unity_random import splitmix64
+from csharpshims.vectors import Vector2
 from terrain_renderer import TerrainRenderer
 
-renderer = TerrainRenderer(window_size=(1200, 800))
-runsettings_preview = document.getElementById("runsettings-preview")
+generation_console = document.getElementById("generation-console")
+
+
+def consolelog(text, end="\n"):
+    generation_console.value += text + end
+    generation_console.scrollTop = generation_console.scrollHeight
+
+
+renderer = TerrainRenderer(window_size=(1200, 800), consolelog=consolelog)
+settings_json = document.getElementById("settings-json")
 
 
 async def handle_generate_start(_event):
     button: HTMLButtonElement = document.getElementById("run-btn")
-    output = document.getElementById("output")
     layer = int(document.getElementById("layer-select").value)
-    seed = document.getElementById("seed").value
-    runsettings = document.getElementById("runsettings").value
-    if runsettings == "":
-        runsettings = DEFAULT_PRESET
+    seed = document.getElementById("seed").value or "FF0048"
+    runsettings = document.getElementById("runsettings").value or DEFAULT_PRESET
 
     button.disabled = True
-    output.innerText = f"Generating layer {layer+1}..."
+    consolelog(f"Generating layer {layer+1}...")
     try:
         package = load_packages()
-        world = await generate_layer(package, layer, seed=seed, runsettings=runsettings)
+        world = await generate_layer(
+            package, layer, seed=seed, runsettings=runsettings, is_merc_run=True
+        )
         renderer.set_world(world)
-        output.innerText = json.dumps(world_summary(world), indent=2)
+        consolelog(str(world_summary(world)))
     except Exception as error:
-        output.innerText = f"Generation failed: {error}"
+        consolelog(f"Generation failed: {error}")
         raise
     finally:
         button.disabled = False
 
 
-async def handle_runsettings_update(_event):
-    val = _event.target.value
-    if val == "":
-        val = DEFAULT_PRESET
-
+def update_json_from_preset(val):
     try:
         parsed = RunSettings.from_preset_str(val).settings
-        runsettings_preview.innerText = json.dumps(parsed, indent=2)
-    except:
-        runsettings_preview.innerText = "bad preset!"
+        formatted = json.dumps(parsed, indent=2, allow_nan=False)
+    except (ValueError, TypeError, KeyError, OSError, EOFError, binascii.Error):
+        return
+    settings_json.value = formatted
+
+
+def reject_nonstandard_constant(value):
+    raise ValueError(f"{value} is not a valid JSON value")
+
+
+def handle_runsettings_update(event):
+    val = event.target.value or DEFAULT_PRESET
+    update_json_from_preset(val)
+
+
+def handle_json_update(event):
+    try:
+        settings = json.loads(
+            event.target.value, parse_constant=reject_nonstandard_constant
+        )
+        if not isinstance(settings, dict):
+            raise ValueError("settings must be a JSON object")
+        preset = RunSettings(settings).to_preset_str()
+    except (ValueError, TypeError):
+        return
+    document.getElementById("runsettings").value = preset
+
+
+def show_initial_structure():
+    width, height = 176, 200
+    world = WorldState.create(
+        biome_depth=0,
+        width=width,
+        height=height,
+        chunk_width=width // 16,
+        chunk_height=height // 16,
+        run_settings=RunSettings.from_preset_str(DEFAULT_PRESET),
+        random_state=splitmix64("hi, pwner!!"),
+    )
+    env = Environment(world, load_packages())
+    template = env.Resources.Load("Structures/BrickLoot")
+    env.GenerateObjectAtPos(
+        Vector2(world.half_width, world.half_height),
+        template.GetComponent(env.Tilemap),
+    )
+    env.GenerateEntityAtPos(Vector2.one * 0.5 - Vector2.one, template)
+    renderer.set_world(world)
+    renderer.zoom = 15.26
+    renderer.fit_to_window(_reset_zoom=False)
+    consolelog(str(world_summary(world)))
 
 
 def setup():
@@ -60,6 +115,12 @@ def setup():
 
     runsettings_input = document.getElementById("runsettings")
     add_event_listener(runsettings_input, "input", handle_runsettings_update)
+    add_event_listener(settings_json, "input", handle_json_update)
+    update_json_from_preset(DEFAULT_PRESET)
+    document.getElementById("runsettings").value = DEFAULT_PRESET
+    consolelog("    (generating a lil' something :3)")
+    show_initial_structure()
+    consolelog("Initialized!")
 
 
 setup()

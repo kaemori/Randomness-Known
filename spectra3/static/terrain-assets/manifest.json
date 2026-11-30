@@ -76,5 +76,12 @@
     "reinforceddoor",
     "sawblade",
     "scrapeater"
+  ],
+  "liquids": [
+    "groundwater",
+    "lumalgae",
+    "oil",
+    "sap",
+    "redsludge"
   ]
 }

@@ -43,6 +43,14 @@ _CRYSTAL_EFFECTS = (
     ("crystalhealing", 12),
     ("crystalshy", 8),
 )
+_CHIP_BY_DEPTH = {
+    1: "regenerationchip",
+    2: "capacitorchip",
+    3: "swapchip",
+    4: "rejuvenationchip",
+    6: "aichip",
+    8: "kineticchip",
+}
 
 
 def _position(value):
@@ -56,7 +64,7 @@ def _position(value):
 def _rotation(value):
     if value is None:
         return 0.0
-    if isinstance(value, (int, float)):
+    if isinstance(value, (int, float, np.integer, np.floating)):
         return float(value)
     if hasattr(value, "z"):
         return float(value.z)
@@ -339,7 +347,7 @@ def _next_random(env, random_fn, *args):
 
 
 class Environment:
-    def __init__(self, world_state, package=None, place_liquids=None):
+    def __init__(self, world_state, package=None):
         from gpu_fnl import pyglslfnl
 
         self._state = world_state
@@ -380,7 +388,6 @@ class Environment:
         self.biomeOverride = world_state.biome_override
         self.OverrideSceneType = world_state.override_scene_type
         self.fillnet = self.fillstart = self.fillorder = self.groundy = None
-        self._liquid_filler = place_liquids
         self.Physics2D = _Physics2D(self)
         self.LayerMask = Plaything()
         self.fluid_manager = _FluidManager(self)
@@ -416,7 +423,17 @@ class Environment:
         self.GenerateCollapsedPods = self._generate_collapsed_pods
         self.GenerateLifePods = self._generate_life_pods
         self.SetLoadingText = lambda word: None
-        self.PlaceLiquids = self._place_liquids if place_liquids is not None else None
+        self.PlaceLiquids = self._place_liquids
+        self.WorldGenerateWorldBorders = self._generate_world_borders
+
+        self.isMercRun = world_state.force_merc_run
+        self.ItemLock = Plaything()
+        self.chip_indicator_pos = None
+        self.PlayerCamera = SimpleNamespace(
+            main=SimpleNamespace(SetChipIndicatorPos=self._set_chip_indicator_pos)
+        )
+        self.WorldPlaceChip = self._world_place_chip
+
         self.as_dict = {
             key: value for key, value in vars(self).items() if not key.startswith("_")
         }
@@ -608,10 +625,60 @@ class Environment:
                     self.worldBlocks[x, y] = _next_random(self, xs_range_int, 0, 5)
 
     def _place_liquids(self, per_chunk, legacy_type, max_fill):
+        from tools.liqfiller import place_liquids
+
         liquid_id = int(legacy_type) + 42
         if not 43 <= liquid_id <= 255:
             raise ValueError(f"unsupported game liquid type: {legacy_type}")
-        return self._liquid_filler(self, per_chunk, liquid_id, max_fill)
+        return place_liquids(self, per_chunk, liquid_id, max_fill)
+
+    def _generate_world_borders(self):
+        num = 0.125
+        for i in range(8):
+            for j in range(self.height):
+                if _next_random(self, xs_range_float, 0.0, 1.0) > i * num:
+                    self.worldBlocks[i, j] = 14
+        for k in range(8):
+            for l in range(self.height):
+                if _next_random(self, xs_range_float, 0.0, 1.0) > k * num:
+                    self.worldBlocks[self.width - 1 - k, l] = 14
+
+    def _set_chip_indicator_pos(self, pos):
+        self.chip_indicator_pos = (float(pos.x), float(pos.y))
+
+    def _world_place_chip(self):
+        if not (self.isMercRun or not _next_random(self, xs_value) > 0.25):
+            return
+        chip_asset = _CHIP_BY_DEPTH.get(self.biomeDepth)
+        if chip_asset is None:
+            return
+
+        vector = Vector2(
+            _next_random(
+                self,
+                xs_range_ambig,
+                (0 - int(self.halfHeight)) * 0.66,
+                self.halfWidth * 0.66,
+            ),
+            _next_random(
+                self,
+                xs_range_ambig,
+                (0 - int(self.halfHeight)) * 0.66,
+                self.halfHeight * 0.66,
+            ),
+        )
+        pos = self.WorldToBlockPos(vector)
+        self.GenerateObjectAtPos(
+            pos,
+            self.Resources.Load(self.GameObject, "Structures/ChipSite").GetComponent(
+                self.Tilemap
+            ),
+            0.75,
+            True,
+        )
+        self.utils_create(chip_asset, vector, 0.0)
+        if self.isMercRun:
+            self.PlayerCamera.main.SetChipIndicatorPos(vector)
 
 
 def try_generate_specific(

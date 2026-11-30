@@ -3,6 +3,85 @@
   <head>
     <meta charset="UTF-8" />
     <title>Spectra 3</title>
+    <style>
+      .command {
+        margin-bottom: 10px;
+      }
+
+      .tooltip {
+        margin: 5px;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(24rem, 0.6fr);
+        gap: 1rem;
+        align-items: stretch;
+      }
+
+      #canvas {
+        border-radius: 5px;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1200 / 800;
+        background: #111;
+      }
+
+      .json-editor {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      #settings-json {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 0;
+        height: auto;
+        flex: 1 1 0;
+        font-family: monospace;
+      }
+
+      #generation-console {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 0;
+        flex: 0 0 auto;
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        resize: none;
+        font-family: monospace;
+      }
+
+      .preset-editor {
+        margin-top: 1rem;
+      }
+
+      .generation-console-area {
+        margin-top: 1rem;
+      }
+
+      #runsettings {
+        box-sizing: border-box;
+        width: 100%;
+        resize: none;
+      }
+
+      @media (max-width: 900px) {
+        .workspace {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .json-editor {
+          min-height: 40vh;
+        }
+
+        #settings-json {
+          flex-basis: 40vh;
+        }
+      }
+    </style>
     <link
       rel="icon"
       type="image/png"
@@ -22,35 +101,89 @@
             }
           });
         }
+
+        window.addEventListener("pageshow", () => {
+          document.getElementById("seed").value = "";
+          // for (const option of document.getElementById("layer-select")
+          //   .options) {
+          //   option.selected = option.defaultSelected;
+          // }
+
+          document.getElementById("settings-json").value = "";
+          const runsettings = document.getElementById("runsettings");
+          runsettings.value = runsettings.defaultValue.trim();
+          runsettings.dispatchEvent(new Event("input", { bubbles: true }));
+
+          // const generationConsole =
+          //   document.getElementById("generation-console");
+          // generationConsole.value = "";
+          // generationConsole.scrollTop = 0;
+        });
       })();
     </script>
     <script src="{{ url_for('static', filename='js/gpu_fnl.js') }}"></script>
     <script src="{{ url_for('static', filename='pyodide/pyodide.js') }}"></script>
   </head>
   <body>
-    <label for="layer-select">Layer:</label>
-    <select id="layer-select">
-      {% for layer in range(11) %}
-        <option value="{{ layer }}" {% if layer == 10 %}selected{% endif %}>
-          {{ layer + 1 }}
-        </option>
-      {% endfor %}
-    </select>
+    <div class="command">
+      <label for="layer-select">Layer:</label>
+      <select id="layer-select" autocomplete="off">
+        {% for layer in range(11) %}
+          <option value="{{ layer }}" {% if layer == 10 %}selected{% endif %}>
+            {{ layer + 1 }}
+          </option>
+        {% endfor %}
+      </select>
 
-    <label for="seed">Seed:</label>
-    <input type="text" id="seed" placeholder="rawr1337!" />
+      <label for="seed">Seed:</label>
+      <input type="text" id="seed" placeholder="FF0048" autocomplete="off" />
 
-    <label for="runsettings">Run settings:</label>
-    <input type="text" id="runsettings" placeholder="H4sIA..." />
-    <pre id="runsettings-preview">enter a run setting, or use the default</pre>
+      <button id="run-btn" type="button" disabled>Loading...</button>
+    </div>
 
-    <button id="run-btn" type="button" disabled>Loading...</button>
-    <pre id="output"></pre>
+    <div class="workspace">
+      <canvas id="canvas" width="1200" height="800" tabindex="0"></canvas>
 
-    <canvas id="canvas" tabindex="0"></canvas>
-    <pre>
-r to reset view, f to find block (type in id), g to highlight all such blocks</pre>
-    <pre>q to force detailed drawing, e to toggle entity layering</pre>
+      <section class="json-editor">
+        <label for="settings-json">Worldgen settings (JSON):</label>
+        <textarea
+          id="settings-json"
+          spellcheck="false"
+          autocomplete="off"
+        ></textarea>
+
+        <section class="preset-editor">
+          <label for="runsettings">Run settings preset:</label>
+          <textarea
+            type="text"
+            id="runsettings"
+            placeholder="H4sIA..."
+            autocomplete="off"
+          >
+H4sIAAAAAAAACn2UTW7bQAyF76J1aihuUhS5Qc9QZEHNUBLh+QuHU8cpevdSzkJ/GS28kT88PvJx+Ptv80vQPzYvTQlmpJTQNg/3b+fmRbjgv4cZ6SCji1Eshkxym8H29LTkJsYXJ5QcIc/Y46ndyglD2sl9X3MTQ8EwKl8VA98RBnE0jLIwttIhj448Lf7/0a5VsgALhSGXNHnPFaX3NACFqhePAl10lD2D1C2PCE5rHTI9g5HCmDb1zs+rSTpEe6hDoUcjFENOuIy4hpkRgjmwRR2TczChh3V9jDZE9trpxxd0e1r3EUPJGlEH7CMvsW1KngIwDlgPAUTAXCx4GA7sUaABPGq3No9wWZDnTU0dcTI34/B4ghhM8R1P0zOQqlgWjpflfu3eGmvin+779zrWRzZ491ZnXLxOMeAffR8HFR29FbKp5FGXso5Zyj0NupJe5epYiHdXjNopfW7eDPfgMm72TpMQdJBF0w32gNVzYJF3C9rujoZSKunBx7J0ur8uCuoLi32v92jmvm0lJzGrqd4ON95Fc0mkP0ZDWfuuk3BD3XNLPX3Vz7YhvV4dyhUxoB6p8a3AaoHa088Vjj6hGtWg9o09r6WjntbjIVnsynCN7HbBvP4HLP+un0MGAAA=</textarea>
+        </section>
+
+        <section class="generation-console-area">
+          <label for="generation-console">Console:</label>
+          <textarea
+            readonly
+            id="generation-console"
+            rows="10"
+            spellcheck="false"
+            aria-label="Generation console"
+          ></textarea>
+        </section>
+      </section>
+    </div>
+
+    <div class="tooltip">
+      <pre>
+r to reset view, f to find block (type in id), g to highlight all such blocks
+q to force detailed drawing, e to toggle entity layering</pre>
+      <pre>
+Only the following run settings will be parsed:
+        baselootdensity, lootmultiplier, basetrapdensity, trapincrease, traderchance, traderitemamount, traderrepoffset, layermodifierchance, oreamount</pre>
+    </div>
 
     <script
       id="py-loader"

@@ -17,7 +17,6 @@ from cparser.splitter import (
 from cparser.structure_shorthand import structure_shorthand
 from structures import build_structure_package, get_resource_set, initialize
 
-
 ROOT = Path(__file__).parent
 OUTPUT_DIR = ROOT
 SPECTRA3_DIR = ROOT.parent / "spectra3" / "static" / "py"
@@ -59,6 +58,23 @@ def build_package(casproject_path=None):
     ).replace("OverrideSceneType.None", "None")
     structure_source = structure_shorthand(raw_structure_source)
 
+    drop_capsule_source = getfunc_as_py(
+        "WorldGeneration", "GenerateDropCapsules", as_func=True
+    )
+    drop_capsule_position = (
+        "Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), "
+        "xs_range_ambig(0 - int(halfWidth), halfWidth))"
+    )
+    corrected_drop_capsule_position = (
+        "Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), "
+        "xs_range_ambig(0 - int(halfHeight), halfHeight))"
+    )
+    if drop_capsule_source.count(drop_capsule_position) != 1:
+        raise ValueError("Could not locate drop-capsule position generation")
+    drop_capsule_source = drop_capsule_source.replace(
+        drop_capsule_position, corrected_drop_capsule_position, 1
+    )
+
     raw_sources = {
         "GenerateOres": getfunc_as_py(
             "WorldGeneration", "GenerateOres", as_func=True
@@ -67,15 +83,11 @@ def build_package(casproject_path=None):
             "def GenerateOres(forceTitanium=False):",
         ),
         "WorldGenerateStructures": structure_source,
-        "GenerateTree": getfunc_as_py(
-            "WorldGeneration", "GenerateTree", as_func=True
-        ),
+        "GenerateTree": getfunc_as_py("WorldGeneration", "GenerateTree", as_func=True),
         "GenerateBigMushroom": getfunc_as_py(
             "WorldGeneration", "GenerateBigMushroom", as_func=True
         ),
-        "GenerateDropCapsules": getfunc_as_py(
-            "WorldGeneration", "GenerateDropCapsules", as_func=True
-        ),
+        "GenerateDropCapsules": drop_capsule_source,
     }
     pod_sources = "\n".join(
         getfunc("WorldGeneration", function_name)
@@ -89,6 +101,7 @@ def build_package(casproject_path=None):
     )
     resource_sources.append(pod_sources)
     structure_resources = get_resource_set("\n".join(resource_sources))
+    print(structure_resources)
     structure_resources.update(
         {
             "magazinebase",
@@ -103,9 +116,7 @@ def build_package(casproject_path=None):
         "WorldGenerateStructures",
         "GenerateDropCapsules",
     ):
-        raw_sources[function_name] = structure_shorthand(
-            raw_sources[function_name]
-        )
+        raw_sources[function_name] = structure_shorthand(raw_sources[function_name])
     function_layers = {
         name: {
             str(layer): collapse_biome_depth(
@@ -139,7 +150,9 @@ def build_package(casproject_path=None):
 
     ice_map_path = casproject_path / "Assets" / "Texture2D" / "icemap.png"
     if not ice_map_path.is_file():
-        raise FileNotFoundError(f"Required ice biome texture is missing: {ice_map_path}")
+        raise FileNotFoundError(
+            f"Required ice biome texture is missing: {ice_map_path}"
+        )
     with Image.open(ice_map_path) as image:
         ice_map = np.asarray(image.convert("RGB"), dtype=np.uint8)[::-1].copy()
 

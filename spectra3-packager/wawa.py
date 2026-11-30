@@ -1,14 +1,10 @@
-GenerateDropCapsules(xs_range_float(0.12, 0.13))
-GenerateCollapsedPods(xs_range_float(0.066, 0.077) * 1.0)
-num = chunkWidth * chunkHeight * xs_range_float(0.05, 0.07) * totalLootRarity
-try_generate_specific(num, 'BioContainer', 1.0, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
-num = chunkWidth * chunkHeight * xs_range_float(0.04, 0.05) * totalLootRarity
-try_generate_specific(num, 'Structures/MedicalBuilding', 0.98, True, ground=True, entity=True)
-num = chunkWidth * chunkHeight * xs_range_float(0.09, 0.12) * totalLootRarity
-try_generate_specific(num, 'Structures/SteelBridge', 0.95, True, ground=False, entity=True)
-try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
-num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
-num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
-GenerateLifePods(xs_range_float(0.088, 0.1))
+if (isMercRun or not xs_value() > 0.25) and (((((biomeDepth == 1 or biomeDepth == 2) or biomeDepth == 3) or biomeDepth == 4) or biomeDepth == 6) or biomeDepth == 8):
+    vector = Vector2(xs_range_ambig((0 - int(halfHeight)) * 0.66, halfWidth * 0.66), xs_range_ambig((0 - int(halfHeight)) * 0.66, halfHeight * 0.66))
+    pos = WorldToBlockPos(vector)
+    GenerateObjectAtPos(pos, Resources.Load(GameObject, 'Structures/ChipSite').GetComponent(Tilemap), 0.75, True)
+    gameObject = utils_create('regenerationchip' if biomeDepth == 1 else 'capacitorchip' if biomeDepth == 2 else 'swapchip' if biomeDepth == 3 else 'rejuvenationchip' if biomeDepth == 4 else 'aichip' if biomeDepth == 6 else 'kineticchip' if biomeDepth == 8 else 'plushie', vector, 0.0)
+    gameObject.AddComponent(ItemLock)
+    chip = gameObject.transform
+    if isMercRun:
+        PlayerCamera.main.SetChipIndicatorPos(vector)
+exit()

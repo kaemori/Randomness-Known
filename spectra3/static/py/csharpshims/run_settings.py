@@ -22,3 +22,13 @@ class RunSettings:
     def from_preset_str(cls, preset):
         raw = json.loads(gzip.decompress(base64.b64decode(preset)))
         return cls({entry["Item1"]: entry["Item2"] for entry in raw})
+
+    def to_preset_str(self):
+        raw = [
+            {"Item1": key, "Item2": value}
+            for key, value in self.settings.items()
+        ]
+        encoded = json.dumps(raw, separators=(",", ":"), allow_nan=False).encode(
+            "utf-8"
+        )
+        return base64.b64encode(gzip.compress(encoded, mtime=0)).decode("ascii")

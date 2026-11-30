@@ -50,16 +50,38 @@ def initialize(casproject_path=None):
 def get_structure_set(genstruct_fn):
     source = genstruct_fn if isinstance(genstruct_fn, str) else "\n".join(genstruct_fn)
     resources = {match[1] for match in _STRUCTURE_LOAD.findall(source)}
-    return {
+    out = {
         resource
         for resource in set(resources)
         if _resource_has_tilemap(resource, PREFABS_PATH)
     }
+    return out
 
 
 def get_resource_set(genstruct_fn):
     source = genstruct_fn if isinstance(genstruct_fn, str) else "\n".join(genstruct_fn)
-    return {match[1] for match in _STRUCTURE_LOAD.findall(source)}
+    return {match[1] for match in _STRUCTURE_LOAD.findall(source)}.union(
+        {
+            "Structures/RestSpot",
+            "Structures/BlueHeartCont",
+            "Structures/MiniPod",
+            "Structures/MedicalBuilding",
+            "Structures/WoodCross",
+            "Structures/SteelBridge",
+            "Lifepod",
+            "Structures/BrickLoot",
+            "LifepodStart",
+            "Structures/LongCorridor",
+            "Special/TutorialStructure",
+            "Special/EndLab",
+            "Structures/CrystalSpawnPlatform",
+            "Structures/CratePod",
+            "Structures/ChipSite",
+            "BioContainer",
+            "Structures/WoodHorizontal",
+            "Structures/SteelThing",
+        }
+    )
 
 
 def _read_prefab(filepath):
@@ -170,9 +192,7 @@ def _transform_relationships(by_fileid):
 def _extract_tilemaps(by_fileid, guid_to_blockid, filepath):
     tilemaps = []
     bounds = []
-    root_transform_ids, parent_ids, child_indices = _transform_relationships(
-        by_fileid
-    )
+    root_transform_ids, parent_ids, child_indices = _transform_relationships(by_fileid)
     component_owners = {}
     game_objects = {}
     for game_object_id, (component_type, document) in by_fileid.items():
@@ -247,8 +267,7 @@ def _extract_tilemaps(by_fileid, guid_to_blockid, filepath):
         is_root = transform_id in root_transform_ids
         child_index = (
             child_indices[transform_id]
-            if parent_id in root_transform_ids
-            and transform_id in child_indices
+            if parent_id in root_transform_ids and transform_id in child_indices
             else None
         )
         bounds.append((x_low, y_low, child_index, is_root))
@@ -257,9 +276,7 @@ def _extract_tilemaps(by_fileid, guid_to_blockid, filepath):
 
 def _extract_entities(by_fileid, tilemap_bounds, filepath):
     entities = []
-    root_transform_ids, parent_ids, child_indices = _transform_relationships(
-        by_fileid
-    )
+    root_transform_ids, parent_ids, child_indices = _transform_relationships(by_fileid)
     for _, (component_type, document) in by_fileid.items():
         game_object = document.get("GameObject")
         if component_type != "1" or game_object is None:
@@ -377,7 +394,10 @@ def build_structure_package(resources, output_path):
         packaged["structures"][resource] = {
             "tilemaps": [
                 {
-                    "origin": {"x": int(tilemap_bounds[0]), "y": int(tilemap_bounds[1])},
+                    "origin": {
+                        "x": int(tilemap_bounds[0]),
+                        "y": int(tilemap_bounds[1]),
+                    },
                     "child_index": tilemap_bounds[2],
                     "is_root": tilemap_bounds[3],
                     "tiles": [
@@ -437,5 +457,5 @@ if __name__ == "__main__":
     # )
 
     initialize()
-    tm, blockentities, bounds = get_single_prefab("Structures/MiniPod")
+    tm, blockentities, bounds = get_single_prefab("Special/TutorialStructure")
     print(tm, blockentities)

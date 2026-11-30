@@ -17,7 +17,7 @@ module_init()
 # print(getmodule_as_py("WorldGeneration").keys())
 # for method_node in getmodule_methods_as_tree("WorldGeneration"):
 #     name = method_node.child_by_field_name("name").text.decode("utf-8")
-#     if name == "WorldPlaceEntities":
+#     if name == "WorldGenerateWorldBorders":
 #         transpile_method(method_node, as_function=False)
 
 
@@ -33,19 +33,19 @@ module_init()
 # with open(r"wawa.py", "w") as f:
 #     print(terr, file=f)
 
-struct_raw = structure_shorthand(
-    collapse_kv(
-        getfunc_as_py("WorldGeneration", "WorldGenerateStructures").replace(
-            "OverrideSceneType.None", "None"
-        ),
-        {"biomeOverride": None},
-    )
-)
+# struct_raw = structure_shorthand(
+#     collapse_kv(
+#         getfunc_as_py("WorldGeneration", "WorldGenerateStructures").replace(
+#             "OverrideSceneType.None", "None"
+#         ),
+#         {"biomeOverride": None},
+#     )
+# )
 
-struct = get_layer(struct_raw, 2)
+# struct = get_layer(struct_raw, 2)
 
-with open(r"wawa.py", "w") as f:
-    print(struct, file=f)
+# with open(r"wawa.py", "w") as f:
+#     print(struct, file=f)
 
 # dropcap_raw = getfunc_as_py("WorldGeneration", "GenerateDropCapsules")
 # dropcap = structure_shorthand(dropcap_raw)
@@ -66,10 +66,13 @@ with open(r"wawa.py", "w") as f:
 #     print(bigmushrooms, file=f)
 
 
-# borders = clean_exits(collapse_biome_depth(getfunc_as_py("WorldGeneration", "WorldPlaceChip"), 2))
+# chip = clean_exits(
+#     collapse_biome_depth(getfunc_as_py("WorldGeneration", "WorldPlaceChip"), 2)
+# )
+chip = getfunc_as_py("WorldGeneration", "WorldPlaceChip")
 
-# with open(r"wawa.py", "w") as f:
-#     print(borders, file=f)
+with open(r"wawa.py", "w") as f:
+    print(chip, file=f)
 
 # placeplayer = collapse_kv(
 #     getfunc_as_py("WorldGeneration", "WorldPlacePlayer").replace(
@@ -93,8 +96,19 @@ with open(r"wawa.py", "w") as f:
 # with open(r"wawa.py", "w") as f:
 #     print(entities, file=f)
 
+# placecrystals = getfunc_as_py("WorldGeneration", "PlaceCrystals", as_func=True)
+
+# with open(r"wawa.py", "w") as f:
+#     print(placecrystals, file=f)
 
 # distentities = getfunc_as_py("WorldGeneration", "DistributeEntities", as_func=True)
 
 # with open(r"wawa.py", "w") as f:
 #     print(distentities, file=f)
+
+# worldborders = getfunc_as_py(
+#     "WorldGeneration", "WorldGenerateWorldBorders", as_func=True
+# )
+
+# with open(r"wawa.py", "w") as f:
+#     print(worldborders, file=f)
