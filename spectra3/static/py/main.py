@@ -1,6 +1,7 @@
 import asyncio
 import binascii
 import json
+from pathlib import Path
 
 from js import HTMLButtonElement, document
 from pyodide.ffi import create_proxy
@@ -22,7 +23,7 @@ generation_console = document.getElementById("generation-console")
 
 
 def consolelog(text, end="\n"):
-    generation_console.value += text + end
+    generation_console.value += str(text) + end
     generation_console.scrollTop = generation_console.scrollHeight
 
 
@@ -93,6 +94,7 @@ def show_initial_structure():
         chunk_height=height // 16,
         run_settings=RunSettings.from_preset_str(DEFAULT_PRESET),
         random_state=splitmix64("hi, pwner!!"),
+        _consolelog=consolelog,
     )
     env = Environment(world, load_packages())
     template = env.Resources.Load("Structures/BrickLoot")

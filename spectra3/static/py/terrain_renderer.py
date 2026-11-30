@@ -14,6 +14,51 @@ FLUID_IDS_TO_IMAGE = {
     46: "sap.png",
     49: "redsludge.png",
 }
+BLOCK_ID_TO_BLOCK = {
+    0: "air",
+    1: "lightrock",
+    2: "gravel",
+    3: "scrappile",
+    4: "trashpile",
+    5: "concretetile",
+    6: "steeltile",
+    7: "glass",
+    8: "rubber",
+    9: "plastic",
+    10: "heatresistantalloy",
+    11: "wood",
+    12: "sand",
+    13: "sandstone",
+    14: "infinirock",
+    15: "clay",
+    16: "soil",
+    17: "granite",
+    18: "marble",
+    19: "limestone",
+    20: "bricks",
+    21: "scaffolding",
+    22: "toxirock",
+    23: "grass",
+    24: "log",
+    25: "leaves",
+    26: "snow",
+    27: "ice",
+    28: "thinice",
+    29: "powdersnow",
+    30: "heavyrock",
+    31: "fungus",
+    32: "mushroombody",
+    33: "mushroomcap",
+    34: "copper",
+    35: "ilmenite",
+    36: "heatedrock",
+    37: "obsidian",
+    38: "gabbro",
+    39: "mantle",
+    40: "crimsongrass",
+    41: "mush",
+    42: "indestructiblealloy",
+}
 FLUID_ALPHA = 50
 STATUS_BACKGROUND = (20, 20, 30)
 TILE_SIZE = 8
@@ -74,18 +119,19 @@ class TerrainRenderer:
             self.consolelog(message)
 
     def _load_assets(self):
-        manifest_path = ASSET_ROOT / "manifest.json"
-        if manifest_path.exists():
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            block_names = manifest.get("blocks", [])
-        else:
-            block_names = []
-
-        blockinfo = {0: "air"}
+        blockinfo = dict(BLOCK_ID_TO_BLOCK)
         atlas = np.zeros((43, TILE_SIZE, TILE_SIZE, 3), dtype=np.uint8)
-        for block_id, name in enumerate(block_names, start=1):
-            blockinfo[block_id] = name
-            image_path = ASSET_ROOT / f"{name}.png"
+
+        for block_id, name in BLOCK_ID_TO_BLOCK.items():
+            if block_id == 0:
+                continue
+            if block_id >= len(atlas):
+                self._warn_once(
+                    ("atlas-size", block_id),
+                    f"<renderer> block id {block_id} is outside the atlas; increase its size",
+                )
+                continue
+            image_path = ASSET_ROOT / "blocks" / f"{name}.png"
             if not image_path.exists():
                 atlas[block_id] = self._fallback_tile(block_id)
                 continue
@@ -97,9 +143,6 @@ class TerrainRenderer:
             tile.blit(image, (0, 0))
             atlas[block_id] = pygame.surfarray.array3d(tile)
 
-        for block_id in range(1, len(block_names) + 1):
-            if not blockinfo.get(block_id):
-                blockinfo[block_id] = f"unknown({block_id})"
         colors = np.mean(atlas, axis=(1, 2)).astype(np.uint8)
         return blockinfo, atlas, colors
 
@@ -164,10 +207,11 @@ class TerrainRenderer:
         for name in manifest.get("entities", []):
             image_path = image_dir / f"{name}.png"
             if image_path.exists():
+                self.consolelog(image_path.resolve())
                 images[name.lower()] = pygame.image.load(
                     str(image_path)
                 ).convert_alpha()
-            elif image_path != "back":
+            else:
                 self.consolelog(f"<renderer> missing image for {image_path}")
         return images
 

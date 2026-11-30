@@ -10,7 +10,7 @@ async function initPyodideApp() {
   const entryScript = loaderTag.dataset.entryScript;
   const pkgUrl = loaderTag.dataset.pkgUrl;
 
-  const toolsFiles = ["liqfiller.py"];
+  const toolsFiles = ["asset_manifest.py", "liqfiller.py"];
   const shimFiles = [
     "__init__.py",
     "animation_curve.py",
@@ -73,8 +73,8 @@ async function initPyodideApp() {
   const assetManifest = await assetsManifestRes.json();
   const assetFiles = [
     ...assetManifest.blocks.map((name) => ({
-      url: `/static/terrain-assets/${name}.png`,
-      path: `/home/pyodide/terrain-assets/${name}.png`,
+      url: `/static/terrain-assets/blocks/${name}.png`,
+      path: `/home/pyodide/terrain-assets/blocks/${name}.png`,
     })),
     ...assetManifest.entities.map((name) => ({
       url: `/static/terrain-assets/entities/${name}.png`,
@@ -94,6 +94,7 @@ async function initPyodideApp() {
     }
     assetFiles[index].bytes = new Uint8Array(await response.arrayBuffer());
   }
+  pyodide.FS.mkdirTree("/home/pyodide/terrain-assets/blocks");
   pyodide.FS.mkdirTree("/home/pyodide/terrain-assets/entities");
   pyodide.FS.mkdirTree("/home/pyodide/terrain-assets/liquids");
   pyodide.FS.writeFile(

@@ -44,6 +44,7 @@ class WorldState:
     biome_override: object = None
     override_scene_type: object = None
     force_merc_run: bool = False
+    _consolelog: function = print
 
     @classmethod
     def create(
@@ -58,6 +59,7 @@ class WorldState:
         random_state,
         world_blocks=None,
         force_merc_run=False,
+        _consolelog=print,
     ):
         if width <= 0 or height <= 0:
             raise ValueError("world dimensions must be positive")
@@ -97,6 +99,7 @@ class WorldState:
             random_state=random_state,
             world_blocks=blocks,
             force_merc_run=force_merc_run,
+            _consolelog=_consolelog,
         )
 
     @property

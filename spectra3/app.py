@@ -1,9 +1,13 @@
 import mimetypes
 import os
 import re
+import sys
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
 mimetypes.add_type("application/wasm", ".wasm")
+
+static_py_dir = os.path.join(os.path.dirname(__file__), "static", "py")
+sys.path.insert(0, static_py_dir)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024

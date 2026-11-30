@@ -101,17 +101,6 @@ def build_package(casproject_path=None):
     )
     resource_sources.append(pod_sources)
     structure_resources = get_resource_set("\n".join(resource_sources))
-    print(structure_resources)
-    structure_resources.update(
-        {
-            "magazinebase",
-            "riflemagazine",
-            "smallmagazine",
-            "trader1",
-            "trader2",
-            "trader3",
-        }
-    )
     for function_name in (
         "WorldGenerateStructures",
         "GenerateDropCapsules",

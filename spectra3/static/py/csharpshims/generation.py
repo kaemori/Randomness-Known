@@ -1,3 +1,4 @@
+import asyncio
 import math
 import random
 from types import SimpleNamespace
@@ -351,6 +352,7 @@ class Environment:
         from gpu_fnl import pyglslfnl
 
         self._state = world_state
+        self._consolelog = world_state._consolelog
         self._package = package or {}
         self.biomeDepth = world_state.biome_depth
         self.width = world_state.width
@@ -422,16 +424,12 @@ class Environment:
         self.GenerateEntityAtPos = self._generate_entity_at_pos
         self.GenerateCollapsedPods = self._generate_collapsed_pods
         self.GenerateLifePods = self._generate_life_pods
-        self.SetLoadingText = lambda word: None
+        self.SetLoadingText = self._consolelog
         self.PlaceLiquids = self._place_liquids
         self.WorldGenerateWorldBorders = self._generate_world_borders
 
         self.isMercRun = world_state.force_merc_run
         self.ItemLock = Plaything()
-        self.chip_indicator_pos = None
-        self.PlayerCamera = SimpleNamespace(
-            main=SimpleNamespace(SetChipIndicatorPos=self._set_chip_indicator_pos)
-        )
         self.WorldPlaceChip = self._world_place_chip
 
         self.as_dict = {
@@ -643,9 +641,6 @@ class Environment:
                 if _next_random(self, xs_range_float, 0.0, 1.0) > k * num:
                     self.worldBlocks[self.width - 1 - k, l] = 14
 
-    def _set_chip_indicator_pos(self, pos):
-        self.chip_indicator_pos = (float(pos.x), float(pos.y))
-
     def _world_place_chip(self):
         if not (self.isMercRun or not _next_random(self, xs_value) > 0.25):
             return
@@ -677,8 +672,6 @@ class Environment:
             True,
         )
         self.utils_create(chip_asset, vector, 0.0)
-        if self.isMercRun:
-            self.PlayerCamera.main.SetChipIndicatorPos(vector)
 
 
 def try_generate_specific(
