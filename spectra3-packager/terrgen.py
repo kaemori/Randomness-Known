@@ -662,6 +662,13 @@ if 'iceMap' not in globals():
         zlib.decompress(base64.b85decode(_ICE_MAP_DATA)), dtype=np.uint8
     ).reshape(_ICE_MAP_SHAPE)
 
+def PlaceCrystals():
+    array = ['BloodCrystal', 'SoothingCrystal', 'ReliefCrystal', 'TurbulentCrystal', 'OxygenCrystal', 'EmissiveCrystal', 'DigestionCrystal']
+    i = 0
+    while i < 5:
+        DistributeEntities(Resources.Load(array[xs_range_ambig(0, len(array))]), 0.015, 0.015, 2.0, 0.0, 0.0, False, True)
+        i += 1
+
 def GenerateOres(forceTitanium=False):
     runSettingFloat = GetRunSettingFloat('oreamount')
     num = Mathf.RoundToInt(int(int(chunkWidth * chunkHeight) / 2) * runSettingFloat)
@@ -761,6 +768,426 @@ def GenerateDropCapsules(amt):
         GenerateBlockCircle(vector, 30, 6, 0.04, 0.04)
         GenerateBlockCircle(vector, 4, 0, 1.0, 0.9)
         i += 1
+
+async def WorldPlaceEntities():
+    SetLoadingText('genplacingentities')
+    await _yield_control(None)
+    if biomeDepth <= 1 and biomeOverride == None:
+        PlaceCrystals()
+        DistributeEntities(Resources.Load('glowplant'), 2.7, 3.5, 1.25, 10.0, 0.25, False, True, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3))
+        DistributeEntities(Resources.Load('stoneplant'), 0.4, 0.5, 1.9, 10.0, 0.1, False, True, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3))
+        DistributeEntities(Resources.Load('ceilingrye'), 0.3, 0.4, 1.0, 10.0, 0.5, False, True, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3), False, Vector2.up)
+        DistributeEntities(Resources.Load('medcrate'), 0.18 * totalLootRarity, 0.2 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('containercrate'), 0.05 * totalLootRarity, 0.07 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('foodbox'), 0.1 * totalLootRarity, 0.13 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('spikestabber'), 0.4 * totalTrapRarity, 0.5 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('shadecrawler'), 0.4 * totalTrapRarity, 0.42 * totalTrapRarity, 2.0, 180.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('corpse'), 1.0 * totalLootRarity, 1.1 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('animalcorpse'), 0.6 * totalLootRarity, 0.7 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('drillpod'), 0.09, 0.1, 0.0, 0.0, 0.0, True, True, None, True)
+        if biomeDepth > 0:
+            DistributeEntities(Resources.Load('barbedwirefence'), 0.6 * totalTrapRarity, 0.8 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('beartrap'), 0.2 * totalTrapRarity, 0.25 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('CaveTicks'), 0.15 * totalTrapRarity, 0.2 * totalTrapRarity, 4.0, 0.0, 3.0, False, False, None, True)
+            DistributeEntities(Resources.Load('geyser'), 1.6, 1.8, 0.6, 0.0, 0.0, False, False, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3))
+        else:
+            DistributeEntities(Resources.Load('geyser'), 0.7, 0.8, 0.6, 0.0, 0.0, False, False, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3))
+        DistributeEntities(Resources.Load('jumppad'), 0.6 * totalTrapRarity, 0.8 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        num = chunkWidth * chunkHeight * xs_range_float(0.2, 0.3) * totalLootRarity
+        num2 = 0
+        while num2 < num:
+            vector = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
+            if not EntityPhysics2D.OverlapPoint(vector, LayerMask.GetMask('Ground')):
+                raycastHit2D = EntityPhysics2D.Raycast(vector, Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
+                if raycastHit2D:
+                    utils_create('bandage', raycastHit2D.point + Vector2.up, xs_range_float(-0.0, 360.0)).GetComponent(Item).condition = xs_range_int(1, 4) * 0.33
+            num2 += 1
+        num = chunkWidth * chunkHeight * xs_range_float(0.8, 1.0)
+        num3 = 0
+        while num3 < num:
+            vector2 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
+            if not EntityPhysics2D.OverlapPoint(vector2, LayerMask.GetMask('Ground')) and (not EntityPhysics2D.Raycast(vector2, Vector2.down, 12.0, LayerMask.GetMask('Ground'))):
+                raycastHit2D2 = EntityPhysics2D.Linecast(vector2, vector2 + Vector2.down * 25.0, LayerMask.GetMask('Ground'))
+                vector3 = raycastHit2D2.point if raycastHit2D2 else vector2 + Vector2.down * 25.0
+                obj = utils_create('climbingropeextended', vector2, 0.0)
+                component = obj.GetComponent(Climbable)
+                component.points.append(vector3)
+                component.points.append(vector2)
+                obj.transform.GetChild(0).localScale = Vector2(1.0, Vector2.Distance(vector2, vector3) / 25.0)
+            num3 += 1
+        num = chunkWidth * chunkHeight * xs_range_float(0.3, 0.5)
+        num4 = 0
+        while num4 < num:
+            vector4 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
+            if not EntityPhysics2D.OverlapPoint(vector4, LayerMask.GetMask('Ground')):
+                raycastHit2D3 = EntityPhysics2D.Raycast(vector4, Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
+                if raycastHit2D3:
+                    _ = utils_create('droppings', raycastHit2D3.point + Vector2.up, Quaternion.identity)
+            num4 += 1
+        num = chunkWidth * chunkHeight * xs_range_float(0.015, 0.02) * totalLootRarity
+        if biomeDepth == 0:
+            num5 = 0
+            while num5 < num:
+                vector5 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
+                if not EntityPhysics2D.OverlapPoint(vector5, LayerMask.GetMask('Ground')):
+                    raycastHit2D4 = EntityPhysics2D.Raycast(vector5, Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
+                    if raycastHit2D4:
+                        _ = utils_create('fleshchunk', raycastHit2D4.point + Vector2.up, xs_range_float(-0.0, 360.0))
+                num5 += 1
+        DistributeEntities(Resources.Load('geotree'), 2.7, 3.0, 3.0, 6.0, 0.15, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('hydreed'), 1.4, 1.6, 2.6, 6.0, 0.4, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('leadbush'), 2.0, 2.2, 0.6, 6.0, 0.1, False, True, lambda pos3: isSoil(pos3))
+    elif biomeDepth == 2 or biomeDepth == 3:
+        PlaceCrystals()
+        DistributeEntities(Resources.Load('glowplant'), 2.4 * (1.0 if biomeDepth == 2 else 2.0), 2.5 * (1.0 if biomeDepth == 2 else 2.0), 1.25, 10.0, 0.25, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+        DistributeEntities(Resources.Load('stoneplant'), 0.4 * (1.0 if biomeDepth == 2 else 3.0), 0.5 * (1.0 if biomeDepth == 2 else 3.0), 1.9, 10.0, 0.1, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+        DistributeEntities(Resources.Load('cactus'), 1.4, 1.6, 2.1, 10.0, 0.3, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+        DistributeEntities(Resources.Load('sandrose'), 1.3, 1.4, 1.5, 10.0, 0.0, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+        DistributeEntities(Resources.Load('drybush'), 6.0, 7.0, 2.0, 20.0, 0.0, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+        DistributeEntities(Resources.Load('brownshroom'), 4.0, 5.0, 0.9, 10.0, 0.0, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+        DistributeEntities(Resources.Load('stalagmite'), 10.0, 15.0, 2.8, 0.0, 0.15, False, True, lambda pos3: (GetBlock(pos3) == 18 or GetBlock(pos3) == 17) or GetBlock(pos3) == 19)
+        DistributeEntities(Resources.Load('jumppad'), 0.15 * totalTrapRarity, 0.25 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('fan'), 0.1 * totalTrapRarity, 0.15 * totalTrapRarity, 0.625, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('landmine'), 0.13 * totalTrapRarity, 0.16 * totalTrapRarity, 0.4, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('ceilingrye'), 0.08, 0.1, 1.0, 10.0, 0.5, False, True, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3), False, Vector2.up)
+        if biomeDepth == 3:
+            DistributeEntities(Resources.Load('spentfuel'), 0.3 * totalTrapRarity, 0.35 * totalTrapRarity, 1.875, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('soundcannon'), 0.4 * totalTrapRarity, 0.45 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('foodbox'), 0.1 * totalLootRarity, 0.13 * totalLootRarity, 3.0, 180.0)
+            DistributeEntities(Resources.Load('pop'), 3.0 * totalLootRarity, 4.0 * totalLootRarity, 2.0, 20.0, 0.2, False, True, lambda pos3: (GetBlock(pos3) == 12 or GetBlock(pos3) == 13) or isSoil(pos3))
+            DistributeEntities(Resources.Load('coil'), 0.2 * totalTrapRarity, 0.3 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True)
+        else:
+            DistributeEntities(Resources.Load('wallbiter'), 0.12 * totalTrapRarity, 0.13 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('shadecrawler'), 0.2 * totalTrapRarity, 0.2 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('droppings'), 0.75, 0.82)
+            DistributeEntities(Resources.Load('beartrap'), 0.1 * totalTrapRarity, 0.2 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+            DistributeEntities(Resources.Load('barbedwirefence'), 0.7 * totalTrapRarity, 0.8 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        num6 = chunkWidth * chunkHeight * xs_range_float(0.3, 0.4)
+        num7 = 0
+        while num7 < num6:
+            UnityEngine.Object.Instantiate(Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight)), Resources.Load('oilpipe'), Quaternion.Euler(0.0, 0.0, xs_value() * 360.0))
+            num7 += 1
+        num6 = chunkWidth * chunkHeight * xs_range_float(0.12, 0.15) * totalTrapRarity * (1.0 if biomeDepth == 2 else 0.66)
+        num8 = 0
+        while num8 < num6:
+            vector6 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
+            if not EntityPhysics2D.OverlapPoint(vector6, LayerMask.GetMask('Ground')):
+                num9 = 1.0 if xs_value() > 0.5 else -1.0
+                raycastHit2D5 = EntityPhysics2D.Raycast(vector6, Vector2.right * num9, CHUNKSIZE, LayerMask.GetMask('Ground'))
+                if raycastHit2D5:
+                    utils_create('turret', raycastHit2D5.point + Vector2.left * num9, Quaternion.identity).transform.localScale = Vector2(0.0 - num9, 1.0)
+            num8 += 1
+        num6 = chunkWidth * chunkHeight * xs_range_float(1.5, 2.0) * totalTrapRarity
+        num10 = 0
+        while num10 < num6:
+            vector7 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
+            if not EntityPhysics2D.OverlapPoint(vector7, LayerMask.GetMask('Ground')):
+                raycastHit2D6 = EntityPhysics2D.Raycast(vector7, Vector2.up, CHUNKSIZE * 2, LayerMask.GetMask('Ground'))
+                if raycastHit2D6 and raycastHit2D6.point.y < halfHeight - 5.0:
+                    gameObject = utils_create('stalactite', raycastHit2D6.point + Vector2.down * 1.5, Quaternion.identity)
+                    gameObject.GetComponent(BuildingEntity).blockPlacedOn = WorldToBlockPos(raycastHit2D6.point + Vector2.up * 0.5)
+                    ChunkUpdated[WorldToBlockPos(raycastHit2D6.point + Vector2.up * 0.5).x / CHUNKSIZE, WorldToBlockPos(raycastHit2D6.point + Vector2.up * 0.5).y / CHUNKSIZE].AddListener(gameObject.GetComponent(StalactiteDropper).CheckSeating)
+                    gameObject.transform.localScale = Vector3(-1.0 if xs_range_float(0.0, 1.0) > 0.5 else 1.0, 1.0, 1.0)
+            num10 += 1
+        num6 = chunkWidth * chunkHeight * xs_range_float(6.0, 7.0) * (1.0 if biomeDepth == 2 else 0.1)
+        num11 = 0
+        while num11 < num6:
+            vector8 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
+            if not EntityPhysics2D.OverlapPoint(vector8, LayerMask.GetMask('Ground')):
+                raycastHit2D7 = EntityPhysics2D.Raycast(vector8, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                raycastHit2D8 = EntityPhysics2D.Raycast(vector8, Vector2.down, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                pos = WorldToBlockPos(raycastHit2D7.point - Vector2.up * 0.5)
+                if (raycastHit2D7 and raycastHit2D8) and raycastHit2D8.point.y < halfHeight - 5.0:
+                    color = Color.Lerp(Color.gray, Color.white, xs_value())
+                    gameObject2 = utils_create('Special/sandvinehook', BlockToWorldPos(pos), Quaternion.identity)
+                    obj2 = utils_create('Special/sandvinerope', (BlockToWorldPos(pos) + raycastHit2D8.point) * 0.5, Quaternion.identity)
+                    obj2.GetComponent(SpriteRenderer).size = Vector2(2.5, Mathf.Abs(BlockToWorldPos(pos).y - raycastHit2D8.point.y))
+                    obj2.GetComponent(SpriteRenderer).color = color
+                    gameObject2.GetComponent(SpriteRenderer).color = color
+                    obj2.GetComponent(SpriteRenderer).flipX = xs_value() > 0.5
+                    gameObject2.GetComponent(SpriteRenderer).flipX = xs_value() > 0.5
+                    num12 = xs_range_float(0.15, 1.0)
+                    gameObject2.transform.localScale = Vector3(num12, 1.0)
+                    obj2.transform.localScale = Vector3(num12, 1.0)
+                    downwardsVelocity = (1.0 - num12) * 16.0
+                    component2 = obj2.GetComponent(Climbable)
+                    component2.points.append(raycastHit2D8.point)
+                    component2.points.append(raycastHit2D7.point)
+                    component2.downwardsVelocity = downwardsVelocity
+            num11 += 1
+        DistributeEntities(Resources.Load('rag'), 0.12 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.5), 0.2 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.5), 1.0)
+        DistributeEntities(Resources.Load('corpse'), 0.75 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.0), 0.82 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.0), 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+    elif biomeDepth == 4:
+        num13 = chunkWidth * chunkHeight * xs_range_float(4.0, 5.0)
+        num14 = 0
+        while num14 < num13:
+            vector9 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
+            if not EntityPhysics2D.OverlapPoint(vector9, LayerMask.GetMask('Ground')):
+                raycastHit2D9 = EntityPhysics2D.Raycast(vector9, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                raycastHit2D10 = EntityPhysics2D.Raycast(vector9, Vector2.down, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                pos2 = WorldToBlockPos(raycastHit2D9.point - Vector2.up * 0.5)
+                if (raycastHit2D9 and raycastHit2D10) and raycastHit2D10.point.y < halfHeight - 5.0:
+                    color2 = Color.Lerp(Color.gray, Color.white, xs_value())
+                    gameObject3 = utils_create('Special/sandvinehook', BlockToWorldPos(pos2), Quaternion.identity)
+                    obj3 = utils_create('Special/sandvinerope', (BlockToWorldPos(pos2) + raycastHit2D10.point) * 0.5, Quaternion.identity)
+                    obj3.GetComponent(SpriteRenderer).size = Vector2(2.5, Mathf.Abs(BlockToWorldPos(pos2).y - raycastHit2D10.point.y))
+                    obj3.GetComponent(SpriteRenderer).color = color2
+                    gameObject3.GetComponent(SpriteRenderer).color = color2
+                    obj3.GetComponent(SpriteRenderer).flipX = xs_value() > 0.5
+                    gameObject3.GetComponent(SpriteRenderer).flipX = xs_value() > 0.5
+                    num15 = xs_range_float(0.15, 1.0)
+                    gameObject3.transform.localScale = Vector3(num15, 1.0)
+                    obj3.transform.localScale = Vector3(num15, 1.0)
+                    downwardsVelocity2 = (1.0 - num15) * 16.0
+                    component3 = obj3.GetComponent(Climbable)
+                    component3.points.append(raycastHit2D10.point)
+                    component3.points.append(raycastHit2D9.point)
+                    component3.downwardsVelocity = downwardsVelocity2
+            num14 += 1
+        DistributeEntities(Resources.Load('glowplant'), 0.2, 0.3, 1.25, 10.0, 0.25, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('shadecrawler'), 0.45 * totalTrapRarity, 0.5 * totalTrapRarity, 2.0, 180.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('wallbiter'), 0.1 * totalTrapRarity, 0.11 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('thornbackyoung'), 0.24 * totalTrapRarity, 0.26 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('overgrowntick'), 0.1 * totalTrapRarity, 0.12 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('caveticks'), 0.15 * totalTrapRarity, 0.16 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        num16 = 0
+        while num16 < 3:
+            utils_create('thornbackelder', Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), body.transform.position.y - 100.0)), Quaternion.identity)
+            num16 += 1
+        DistributeEntities(Resources.Load('stoneplant'), 0.4, 0.5, 1.9, 10.0, 0.1, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('ceilingrye'), 0.65, 0.8, 1.0, 10.0, 0.5, False, True, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3), False, Vector2.up)
+        DistributeEntities(Resources.Load('medcrate'), 0.18 * totalLootRarity, 0.2 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('containercrate'), 0.05 * totalLootRarity, 0.07 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('foodbox'), 0.1 * totalLootRarity, 0.13 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('corpse'), 1.1 * totalLootRarity, 1.2 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('animalcorpse'), 0.9 * totalLootRarity, 0.95 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('geotree'), 0.4, 0.5, 3.0, 6.0, 0.15, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('browncap'), 0.4, 0.5, 3.0, 6.0, 0.15, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('hydreed'), 0.6, 0.7, 2.6, 6.0, 0.4, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('leadbush'), 1.1, 1.2, 0.6, 6.0, 0.1, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('droppings'), 3.7, 4.0)
+        DistributeEntities(Resources.Load('pop'), 1.0 * totalLootRarity, 1.1 * totalLootRarity, 2.0, 20.0, 0.2, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('bananaplant'), 1.9 * totalTrapRarity, 2.0 * totalTrapRarity, 0.4, 15.0, 0.1, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('coil'), 0.2 * totalTrapRarity, 0.3 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('beartrap'), 0.1 * totalTrapRarity, 0.2 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('jumppad'), 0.25 * totalTrapRarity, 0.35 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('spikestabber'), 0.4 * totalTrapRarity, 0.5 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('geyser'), 0.7, 0.8, 0.6, 0.0, 0.0, False, False, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3))
+        DistributeEntities(Resources.Load('skullcrusher'), 1.1 * totalTrapRarity, 1.2 * totalTrapRarity, 1.0, 10.0, 0.0, False, True, None, True, Vector2.up)
+        DistributeEntities(Resources.Load('drillpod'), 0.09, 0.1, 0.0, 0.0, 0.0, True, True, None, True)
+        DistributeEntities(Resources.Load('grabberplant'), 0.4 * totalTrapRarity, 0.5 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        num13 = chunkWidth * chunkHeight * xs_range_float(6.0, 7.0)
+        num17 = 0
+        while num17 < num13:
+            UnityEngine.Object.Instantiate(Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight)), Resources.Load('wallflower'), Quaternion.Euler(0.0, 0.0, xs_value() * 360.0))
+            num17 += 1
+        PlaceCrystals()
+    elif biomeDepth == 5:
+        DistributeEntities(Resources.Load('glowplant'), 0.4, 0.5, 1.25, 10.0, 0.25, False, True)
+        DistributeEntities(Resources.Load('heatfern'), 0.5, 0.6, 1.8, 10.0, 0.2, False, True)
+        DistributeEntities(Resources.Load('frigiant'), 0.5, 0.6, 1.8, 10.0, 0.2, False, True)
+        DistributeEntities(Resources.Load('leadbush'), 0.25, 0.3, 0.6, 6.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('spaceheater'), 0.4 * totalLootRarity, 0.45 * totalLootRarity, 1.5)
+        DistributeEntities(Resources.Load('shadecrawler'), 0.2 * totalTrapRarity, 0.3 * totalTrapRarity, 2.0, 180.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('stoneplant'), 0.1, 0.2, 1.9, 10.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('icestalagmite'), 4.0 * totalTrapRarity, 5.0 * totalTrapRarity, 2.8, 10.0, 0.0, False, True)
+        DistributeEntities(Resources.Load('medcrate'), 0.18 * totalLootRarity, 0.2 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('containercrate'), 0.05 * totalLootRarity, 0.07 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('corpse'), 1.1 * totalLootRarity, 1.2 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('animalcorpse'), 1.4 * totalLootRarity, 1.5 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('droppings'), 3.7, 4.0)
+        DistributeEntities(Resources.Load('beartrap'), 0.09 * totalTrapRarity, 0.12 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('jumppad'), 0.2 * totalTrapRarity, 0.2 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('spikestabber'), 0.4 * totalTrapRarity, 0.5 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('gunmine'), 0.3 * totalTrapRarity, 0.35 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('geyser'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 0.6, 0.0, 0.0, False, False, lambda pos3: GetBlock(pos3) < 3 or isSoil(pos3))
+        DistributeEntities(Resources.Load('rag'), 0.12 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.5), 0.2 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.5), 1.0)
+        DistributeEntities(Resources.Load('snowstrider'), 0.19 * totalTrapRarity, 0.22 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('drillpod'), 0.09, 0.1, 0.0, 0.0, 0.0, True, True, None, True)
+        DistributeEntities(Resources.Load('fan'), 0.2 * totalTrapRarity, 0.2 * totalTrapRarity, 0.625, 0.0, 0.0, False, False, None, True)
+        num18 = chunkWidth * chunkHeight * xs_range_float(2.6, 2.8) * totalTrapRarity
+        num19 = 0
+        while num19 < num18:
+            vector10 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
+            if not EntityPhysics2D.OverlapPoint(vector10, LayerMask.GetMask('Ground')):
+                raycastHit2D11 = EntityPhysics2D.Raycast(vector10, Vector2.up, CHUNKSIZE * 8, LayerMask.GetMask('Ground'))
+                if raycastHit2D11 and raycastHit2D11.point.y < halfHeight - 5.0:
+                    gameObject4 = utils_create('icestalactite', raycastHit2D11.point + Vector2.down * 1.5, Quaternion.identity)
+                    gameObject4.GetComponent(BuildingEntity).blockPlacedOn = WorldToBlockPos(raycastHit2D11.point + Vector2.up * 0.5)
+                    ChunkUpdated[WorldToBlockPos(raycastHit2D11.point + Vector2.up * 0.5).x / CHUNKSIZE, WorldToBlockPos(raycastHit2D11.point + Vector2.up * 0.5).y / CHUNKSIZE].AddListener(gameObject4.GetComponent(StalactiteDropper).CheckSeating)
+                    gameObject4.transform.localScale = Vector3(-1.0 if xs_range_float(0.0, 1.0) > 0.5 else 1.0, 1.0, 1.0)
+            num19 += 1
+        num18 = chunkWidth * chunkHeight * xs_range_float(0.24, 0.3) * totalTrapRarity
+        num20 = 0
+        while num20 < num18:
+            vector11 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
+            if not EntityPhysics2D.OverlapPoint(vector11, LayerMask.GetMask('Ground')):
+                num21 = 1.0 if xs_value() > 0.5 else -1.0
+                raycastHit2D12 = EntityPhysics2D.Raycast(vector11, Vector2.right * num21, CHUNKSIZE, LayerMask.GetMask('Ground'))
+                if raycastHit2D12:
+                    utils_create('turret', raycastHit2D12.point + Vector2.left * num21, Quaternion.identity).transform.localScale = Vector2(0.0 - num21, 1.0)
+            num20 += 1
+        PlaceCrystals()
+    elif biomeDepth == 6:
+        DistributeEntities(Resources.Load('shadecrawler'), 0.45 * totalTrapRarity, 0.5 * totalTrapRarity, 2.0, 180.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('overgrowntick'), 0.366 * totalTrapRarity, 0.4 * totalTrapRarity, 2.0, 180.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('brownshroom'), 6.0, 7.0, 0.9, 10.0, 0.0, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('mushroomtree'), 3.0, 3.5, 5.0, 2.0, 3.0, False, True)
+        DistributeEntities(Resources.Load('glowshroom'), 2.2, 2.3, 1.0, 10.0, 0.5, False, True, None, False, Vector2.up)
+        DistributeEntities(Resources.Load('mushroomdropper'), 2.2 * totalTrapRarity, 2.3 * totalTrapRarity, 1.0, 10.0, 0.0, False, True, None, False, Vector2.up)
+        DistributeEntities(Resources.Load('heatfern'), 0.5, 0.6, 1.8, 10.0, 0.2, False, True)
+        DistributeEntities(Resources.Load('bouncecap'), 1.1, 1.2, 1.5, 10.0)
+        DistributeEntities(Resources.Load('fungalibungali'), 1.0, 1.1, 0.5, 0.0, 0.0, False, True)
+        DistributeEntities(Resources.Load('mushroomplatform'), 0.8, 1.0, 1.0, 0.0, 1.0, False, False, None, False, Vector2.left)
+        DistributeEntities(Resources.Load('animalcorpse'), 1.0 * totalLootRarity, 0.9 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('mushroomplatform'), 0.8, 1.0, 1.0, 0.0, 1.0, False, False, None, False, Vector2.right, True)
+        DistributeEntities(Resources.Load('sidestabber'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 0.0, 20.0, 0.0, False, False, None, True, Vector2.left)
+        DistributeEntities(Resources.Load('sidestabberflip'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 0.0, 20.0, 0.0, False, False, None, True, Vector2.right)
+        DistributeEntities(Resources.Load('leadbush'), 0.25, 0.3, 0.6, 6.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('beartrap'), 0.05 * totalTrapRarity, 0.07 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('jumppad'), 0.25 * totalTrapRarity, 0.35 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('caveticks'), 0.11 * totalTrapRarity, 0.13 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('hydreed'), 0.6, 0.7, 2.6, 6.0, 0.4, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('rag'), 0.12 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.5), 0.2 * totalLootRarity * (1.0 if biomeDepth == 2 else 2.5), 1.0)
+        DistributeEntities(Resources.Load('bananaplant'), 1.9 * totalTrapRarity, 2.0 * totalTrapRarity, 0.4, 15.0, 0.1, False, True, lambda pos3: isSoil(pos3))
+        DistributeEntities(Resources.Load('sawblade'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 0.0, 0.0, 0.0, False, True, None, True)
+        DistributeEntities(Resources.Load('grabbershroom'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 1.8, 10.0, 0.2, False, True, None, True)
+        num22 = chunkWidth * chunkHeight * xs_range_float(3.0, 4.0)
+        num23 = 0
+        while num23 < num22:
+            vector12 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
+            if not EntityPhysics2D.OverlapPoint(vector12, LayerMask.GetMask('Ground')):
+                raycastHit2D13 = EntityPhysics2D.Raycast(vector12, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                raycastHit2D14 = EntityPhysics2D.Raycast(vector12, Vector2.down, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                vector13 = Vector2.Lerp(raycastHit2D13.point, raycastHit2D14.point, xs_range_float(0.2, 0.9))
+                if (raycastHit2D13 and raycastHit2D14) and raycastHit2D14.point.y < halfHeight - 5.0:
+                    color3 = Color.Lerp(Color.gray, Color.white, xs_value())
+                    gameObject5 = utils_create('Special/mushroomropeend', vector13 + Vector2.down * 0.5, Quaternion.identity)
+                    obj4 = utils_create('Special/mushroomrope', (raycastHit2D13.point + vector13) * 0.5, Quaternion.identity)
+                    obj4.GetComponent(SpriteRenderer).size = Vector2(2.5, Mathf.Abs(raycastHit2D13.point.y - vector13.y))
+                    obj4.GetComponent(SpriteRenderer).color = color3
+                    gameObject5.GetComponent(SpriteRenderer).color = color3
+                    obj4.GetComponent(SpriteRenderer).flipX = xs_value() > 0.5
+                    gameObject5.GetComponent(SpriteRenderer).flipX = xs_value() > 0.5
+                    num24 = xs_range_float(0.5, 1.0)
+                    gameObject5.transform.localScale = Vector3(num24, 1.0)
+                    obj4.transform.localScale = Vector3(num24, 1.0)
+                    downwardsVelocity3 = (1.0 - num24) * 16.0
+                    component4 = obj4.GetComponent(Climbable)
+                    component4.points.append(vector13)
+                    component4.points.append(raycastHit2D13.point)
+                    component4.downwardsVelocity = downwardsVelocity3
+            num23 += 1
+        PlaceCrystals()
+    elif biomeDepth == 7:
+        DistributeEntities(Resources.Load('medcrate'), 0.1 * totalLootRarity, 0.12 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('containercrate'), 0.04 * totalLootRarity, 0.05 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('foodbox'), 0.075 * totalLootRarity, 0.1 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('LoreNote'), 0.15, 0.2, 4.0, 25.0, 2.0)
+        DistributeEntities(Resources.Load('animalcorpse'), 0.5 * totalLootRarity, 0.25 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('geyser'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 0.6)
+        DistributeEntities(Resources.Load('corpse'), 0.25 * totalLootRarity, 0.32 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('corecrystal'), 0.18 * totalLootRarity, 0.2 * totalLootRarity, 1.25, 0.0, 0.0, False, True)
+        PlaceCrystals()
+        PlaceCrystals()
+        PlaceCrystals()
+    elif biomeDepth == 8:
+        DistributeEntities(Resources.Load('medcrate'), 0.06 * totalLootRarity, 0.08 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('containercrate'), 0.04 * totalLootRarity, 0.05 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('foodbox'), 0.075 * totalLootRarity, 0.08 * totalLootRarity, 3.0, 180.0)
+        DistributeEntities(Resources.Load('LoreNote'), 0.05, 0.1, 4.0, 25.0, 2.0)
+        DistributeEntities(Resources.Load('animalcorpse'), 0.15 * totalLootRarity, 0.2 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('sawblade'), 0.35 * totalTrapRarity, 0.45 * totalTrapRarity, 0.0, 0.0, 0.0, False, True, None, True)
+        DistributeEntities(Resources.Load('beartrap'), 0.06 * totalTrapRarity, 0.07 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('piston'), 0.2 * totalTrapRarity, 0.33 * totalTrapRarity, 3.125, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('bloodsuckerden'), 0.5 * totalTrapRarity, 0.55 * totalTrapRarity, 8.0, 0.0, 5.0, False, False, None, True)
+        DistributeEntities(Resources.Load('pistonright'), 0.2 * totalTrapRarity, 0.33 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True, Vector2.left)
+        DistributeEntities(Resources.Load('pistonleft'), 0.2 * totalTrapRarity, 0.33 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True, Vector2.right)
+        DistributeEntities(Resources.Load('laserdrone'), 0.225 * totalTrapRarity, 0.25 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('stoneplant'), 0.2, 0.3, 1.9, 10.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('lavalamp'), 2.0, 2.25, 1.0, 10.0, 0.0, False, True, lambda pos3: GetBlock(pos3) == 36)
+        DistributeEntities(Resources.Load('coldpuff'), 0.8, 1.0, 1.0, 10.0, 0.0, False, True, lambda pos3: GetBlock(pos3) != 36)
+        DistributeEntities(Resources.Load('spicevine'), 1.2, 1.3, 3.0, 15.0, 1.0, False, True)
+        DistributeEntities(Resources.Load('spicevineceiling'), 1.2, 1.3, 3.0, 15.0, 1.0, False, True, None, False, Vector2.up)
+        DistributeEntities(Resources.Load('stalagmitedark'), 10.0, 15.0, 2.8, 0.0, 0.15, False, True)
+        DistributeEntities(Resources.Load('lavageyser'), 0.3 * totalTrapRarity, 0.4 * totalTrapRarity, 0.6)
+        DistributeEntities(Resources.Load('corpse'), 0.15 * totalLootRarity, 0.2 * totalLootRarity, 0.0, 0.0, 0.0, False, False, lambda vector2Int: (GetBlock(vector2Int) > 0 and GetBlock(vector2Int + Vector2Int.right) > 0) and GetBlock(vector2Int - Vector2Int.right) > 0)
+        DistributeEntities(Resources.Load('fan'), 0.1 * totalTrapRarity, 0.15 * totalTrapRarity, 0.625, 0.0, 0.0, False, False, None, True)
+        PlaceCrystals()
+    elif biomeDepth == 9:
+        DistributeEntities(Resources.Load('stalagmitedark'), 5.0, 6.0, 2.8, 0.0, 0.15, False, True)
+        DistributeEntities(Resources.Load('sawblade'), 0.2 * totalTrapRarity, 0.2 * totalTrapRarity, 0.0, 0.0, 0.0, False, True, None, True)
+        DistributeEntities(Resources.Load('beartrap'), 0.06 * totalTrapRarity, 0.07 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('piston'), 0.25 * totalTrapRarity, 0.25 * totalTrapRarity, 3.125, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('pistonright'), 0.15 * totalTrapRarity, 0.33 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True, Vector2.left)
+        DistributeEntities(Resources.Load('pistonleft'), 0.15 * totalTrapRarity, 0.33 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True, Vector2.right)
+        DistributeEntities(Resources.Load('geyser'), 0.1 * totalTrapRarity, 0.12 * totalTrapRarity, 0.6)
+        DistributeEntities(Resources.Load('coil'), 0.2 * totalTrapRarity, 0.3 * totalTrapRarity, 2.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('spikestabber'), 0.4 * totalTrapRarity, 0.5 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('skullcrusher'), 0.6 * totalTrapRarity, 0.7 * totalTrapRarity, 1.0, 10.0, 0.0, False, True, None, True, Vector2.up)
+        DistributeEntities(Resources.Load('landmine'), 0.11 * totalTrapRarity, 0.12 * totalTrapRarity, 0.4, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('barbedwirefence'), 0.6 * totalTrapRarity, 0.7 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('spentfuel'), 0.08 * totalTrapRarity, 0.1 * totalTrapRarity, 1.875, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('soundcannon'), 0.05 * totalTrapRarity, 0.06 * totalTrapRarity, 1.0, 0.0, 0.0, False, False, None, True)
+        DistributeEntities(Resources.Load('ceilingturret'), 0.15 * totalTrapRarity, 0.2 * totalTrapRarity, 1.25, 0.0, 0.0, False, False, None, True, Vector2.up)
+        DistributeEntities(Resources.Load('stoneplant'), 1.5, 1.6, 1.9, 10.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('fan'), 0.15 * totalTrapRarity, 0.175 * totalTrapRarity, 0.625, 0.0, 0.0, False, False, None, True)
+        num25 = chunkWidth * chunkHeight * xs_range_float(0.21, 0.21) * totalTrapRarity
+        num26 = 0
+        while num26 < num25:
+            vector14 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
+            if not EntityPhysics2D.OverlapPoint(vector14, LayerMask.GetMask('Ground')):
+                num27 = 1.0 if xs_value() > 0.5 else -1.0
+                raycastHit2D15 = EntityPhysics2D.Raycast(vector14, Vector2.right * num27, CHUNKSIZE, LayerMask.GetMask('Ground'))
+                if raycastHit2D15:
+                    utils_create('turret', raycastHit2D15.point + Vector2.left * num27, Quaternion.identity).transform.localScale = Vector2(0.0 - num27, 1.0)
+            num26 += 1
+        PlaceCrystals()
+        PlaceCrystals()
+    elif biomeDepth == 10:
+        DistributeEntities(Resources.Load('mushlight'), 24.0, 25.0, 1.1, 15.0, 0.15, False, True, lambda pos3: GetBlock(pos3) == 41)
+        DistributeEntities(Resources.Load('crimsonbush'), 6.0, 7.0, 2.0, 20.0, 0.0, False, True, lambda pos3: GetBlock(pos3) == 40 or isSoil(pos3))
+        DistributeEntities(Resources.Load('crimsontree'), 3.0, 4.0, 2.5, 20.0, 0.375, False, True, lambda pos3: GetBlock(pos3) == 40 or isSoil(pos3))
+        DistributeEntities(Resources.Load('pussack'), 0.9 * totalLootRarity, 0.9 * totalLootRarity, 1.0, 5.0, 0.25, False, True, lambda pos3: GetBlock(pos3) == 40 or isSoil(pos3))
+        DistributeEntities(Resources.Load('stoneplant'), 1.5, 1.6, 1.9, 10.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('ceilingrye'), 1.4, 1.5, 1.0, 10.0, 0.5, False, True, None, False, Vector2.up)
+        DistributeEntities(Resources.Load('leadbush'), 3.5, 3.6, 0.6, 6.0, 0.1, False, True)
+        DistributeEntities(Resources.Load('brownshroom'), 4.0, 5.0, 0.9, 10.0, 0.0, False, True)
+        DistributeEntities(Resources.Load('pop'), 1.0, 1.0, 2.0, 20.0, 0.2, False, True, lambda pos3: GetBlock(pos3) == 40 or isSoil(pos3))
+        num28 = 0
+        while num28 < chunkWidth * chunkHeight * 0.25:
+            vector15 = Vector3(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0.0, halfHeight))
+            utils_create('Special/wallholes', vector15, Quaternion.Euler(Vector3(0.0, 0.0, xs_value() * 360.0)), GetClosestChunk(WorldToBlockPos(vector15)).transform).GetComponent(AudioSource).pitch = xs_range_float(0.8, 1.2)
+            num28 += 1
+        num29 = chunkWidth * chunkHeight * xs_range_float(1.5, 1.5)
+        num30 = 0
+        while num30 < num29:
+            vector16 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
+            if not EntityPhysics2D.OverlapPoint(vector16, LayerMask.GetMask('Ground')):
+                raycastHit2D16 = EntityPhysics2D.Raycast(vector16, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                raycastHit2D17 = EntityPhysics2D.Raycast(vector16, Vector2.down, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
+                if (raycastHit2D16 and raycastHit2D17) and raycastHit2D17.point.y < halfHeight - 5.0:
+                    color4 = Color.Lerp(Color.gray, Color.white, xs_value())
+                    gameObject6 = utils_create('Special/veintop', raycastHit2D16.point + Vector2.down * 0.5, Quaternion.identity)
+                    obj5 = utils_create('Special/veinloop', (raycastHit2D16.point + raycastHit2D17.point) * 0.5, Quaternion.identity)
+                    gameObject7 = utils_create('Special/veinbottom', raycastHit2D17.point + Vector2.up * 0.5, Quaternion.identity)
+                    obj5.GetComponent(SpriteRenderer).size = Vector2(2.0, Mathf.Abs(raycastHit2D16.point.y - raycastHit2D17.point.y) - 1.0)
+                    obj5.GetComponent(SpriteRenderer).color = color4
+                    gameObject7.GetComponent(SpriteRenderer).color = color4
+                    gameObject6.GetComponent(SpriteRenderer).color = color4
+                    num31 = xs_range_float(0.5, 1.0)
+                    gameObject6.transform.localScale = Vector3(num31, 1.0)
+                    obj5.transform.localScale = Vector3(num31, 1.0)
+                    gameObject7.transform.localScale = Vector3(num31, 1.0)
+                    downwardsVelocity4 = (1.0 - num31) * 10.0
+                    component5 = obj5.GetComponent(Climbable)
+                    component5.points.append(raycastHit2D17.point)
+                    component5.points.append(raycastHit2D16.point)
+                    component5.downwardsVelocity = downwardsVelocity4
+            num30 += 1
+        PlaceCrystals()
+    if biomeOverride == float("nan"):
+        utils_create('LifePodLight', body.transform.position + Vector3.up * 10.0, 180.0)
 
 async def WorldGenerateStructures():
     SetLoadingText('gencreatingstructures')

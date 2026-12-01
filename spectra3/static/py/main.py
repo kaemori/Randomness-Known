@@ -107,6 +107,7 @@ def show_initial_structure():
         Vector2(world.half_width, world.half_height),
         template.GetComponent(env.Tilemap),
     )
+    # consolelog(template.GetComponent(env.Tilemap))
     env.GenerateEntityAtPos(Vector2.one * 0.5 - Vector2.one, template)
     renderer.set_world(world)
     renderer.zoom = 15.26
@@ -125,7 +126,6 @@ def setup():
     add_event_listener(settings_json, "input", handle_json_update)
     update_json_from_preset(DEFAULT_PRESET)
     document.getElementById("runsettings").value = DEFAULT_PRESET
-    consolelog("    (generating a lil' something :3)")
     show_initial_structure()
     consolelog("Initialized!")
 

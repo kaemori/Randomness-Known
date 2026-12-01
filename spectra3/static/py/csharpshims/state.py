@@ -4,6 +4,23 @@ import numpy as np
 from .unity_random import xs_value
 
 
+def _serialize_entity_value(value):
+    if isinstance(value, dict):
+        return {
+            str(key): _serialize_entity_value(item) for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_serialize_entity_value(item) for item in value]
+    if hasattr(value, "x") and hasattr(value, "y"):
+        coordinates = [float(value.x), float(value.y)]
+        if hasattr(value, "z"):
+            coordinates.append(float(value.z if value.z is not None else 1.0))
+        return coordinates
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
 @dataclass(slots=True)
 class WorldEntity:
     assetpath: str
@@ -26,7 +43,7 @@ class WorldEntity:
                 "rotation": float(self.rotation) % 360.0,
                 "isFlipped": bool(self.is_flipped),
             },
-            "nbt": self.nbt,
+            "nbt": _serialize_entity_value(self.nbt),
         }
 
 

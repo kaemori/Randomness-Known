@@ -119,6 +119,8 @@ def load_packages(terrain_path="terrgen.py", structures_path="structures.pkg"):
             "GenerateTree",
             "GenerateBigMushroom",
             "GenerateDropCapsules",
+            "PlaceCrystals",
+            "WorldPlaceEntities",
         )
     ):
         raise ValueError("Terrain script is missing generation functions")
@@ -263,15 +265,17 @@ async def generate_layer(
         return result
 
     scope["WorldPlacePlayer"] = tracked_place_player
-
     tree = ast.parse(package["source"])
     tree = _AwaitGenerationCalls().visit(tree)
     tree = ast.fix_missing_locations(tree)
     exec(compile(tree, "<terrgen>", "exec"), scope)
+    env._packaged_world_place_entities = scope["WorldPlaceEntities"]
+    scope["WorldPlaceEntities"] = env.WorldPlaceEntities
     await scope["WorldGenerateTerrain"]()
     scope["WorldGenerateWorldBorders"]()
     scope["WorldPlaceChip"]()
     scope["WorldPlacePlayer"]()
+    await scope["WorldPlaceEntities"]()
     return world
 
 

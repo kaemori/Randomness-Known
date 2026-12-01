@@ -4,10 +4,10 @@ The Flask app only serves the page and static assets. Terrain generation, pod pl
 
 The browser loads the generated terrain script and a read-only prefab-data asset:
 
-- `static/py/terrgen.py` contains the terrain, ore, structure, tree, mushroom, and drop-capsule generators as Python functions, plus a default ice-biome map. Layer selection is handled at runtime by the client shims and world state.
+- `static/py/terrgen.py` contains the terrain, ore, structure, tree, mushroom, drop-capsule, and entity-placement generators as Python functions, plus a default ice-biome map. Layer selection is handled at runtime by the client shims and world state.
 - `static/py/structures.pkg` contains sparse prefab tilemaps and entity transforms extracted from the decompiled Unity project, serialized as versioned JSON.
 
-The generation shims also implement collapsed and intact lifepod placement from packaged prefabs.
+The generation shims also implement collapsed and intact lifepod placement from packaged prefabs. They run the packaged `WorldPlaceEntities` coroutine after player placement. `DistributeEntities` samples seeded spawn positions and checks solid terrain through `OverlapPoint` and raycasts; axis-aligned rays use grid stepping, while non-axis-aligned rays use 2D Amanatides–Woo traversal. Spawned entities preserve transform and supported component metadata in the serialized entity record.
 
 To build or refresh these assets, run `python packager.py --casproject <path-to-casproject>` from `spectra3-packager` (the option defaults to `spectra3-packager/casproject`). The packager writes the terrain script and prefab-data asset there and copies them into spectra3's static directory. The CAS assets are intentionally not checked in; generated assets are intended to be committed as read-only browser inputs. The terrain script's `async` iterator functions yield through `_yield_control`, supplied by the client runtime. Generation requires a browser with WebGPU; terrain noise calls are awaited through the GPU FNL shim.
 

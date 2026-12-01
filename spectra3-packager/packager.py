@@ -43,20 +43,37 @@ SOURCE_PATCHES = {
         ("OverrideSceneType.Debug", 'float("nan")'),
     ),
     "WorldGenerateStructures": (("OverrideSceneType.None", "None"),),
+    "PlaceCrystals": (("array.Length", "len(array)"),),
+    "WorldPlaceEntities": (
+        ("OverrideSceneType.None", "None"),
+        ("OverrideSceneType.Debug", 'float("nan")'),
+        ("Physics2D.", "EntityPhysics2D."),
+    ),
     "GenerateOres": (
         ("def GenerateOres(forceTitanium):", "def GenerateOres(forceTitanium=False):"),
     ),
 }
 
 SIMPLE_FUNCTIONS = (
+    "PlaceCrystals",
     "GenerateOres",
     "GenerateTree",
     "GenerateBigMushroom",
     "GenerateDropCapsules",
+    "WorldPlaceEntities",
 )
 
 NEEDS_STRUCTURE_SHORTHAND = ("WorldGenerateStructures", "GenerateDropCapsules")
 POD_FUNCTIONS = ("GenerateCollapsedPods", "GenerateLifePods")
+DYNAMIC_ENTITY_RESOURCES = (
+    "BloodCrystal",
+    "SoothingCrystal",
+    "ReliefCrystal",
+    "TurbulentCrystal",
+    "OxygenCrystal",
+    "EmissiveCrystal",
+    "DigestionCrystal",
+)
 
 
 def _validate_python(source, name):
@@ -99,12 +116,16 @@ def extract_functions():
 
 def collect_structure_resources(terrain_source, raw_structure_source, raw_sources):
     pod_source = "\n".join(getfunc("WorldGeneration", name) for name in POD_FUNCTIONS)
-    scanned_sources = [terrain_source, raw_structure_source]
+    scanned_sources = [
+        terrain_source,
+        raw_structure_source,
+        getfunc("WorldGeneration", "WorldPlaceEntities"),
+    ]
     scanned_sources += [
         src for name, src in raw_sources.items() if name != "WorldGenerateStructures"
     ]
     scanned_sources.append(pod_source)
-    return get_resource_set("\n".join(scanned_sources))
+    return get_resource_set("\n".join(scanned_sources)).union(DYNAMIC_ENTITY_RESOURCES)
 
 
 def load_ice_map(casproject_path):

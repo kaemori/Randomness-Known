@@ -74,7 +74,7 @@ def _rotation(value):
     return 0.0
 
 
-def utils_create(env, assetpath, position_or_transform, rotation=0.0):
+def utils_create(env, assetpath, position_or_transform, rotation=0.0, *_args, **_kwargs):
     if not isinstance(assetpath, str) or not assetpath:
         raise ValueError("entity asset path must be a non-empty string")
     position = _position(position_or_transform)
@@ -87,7 +87,11 @@ def utils_create(env, assetpath, position_or_transform, rotation=0.0):
         return Plaything()
     if _is_crystal(assetpath):
         return _CrystalSpawnHandle(env, entity)
-    return Plaything()
+    entity.nbt.setdefault(
+        "scale",
+        [-1.0 if flipped else 1.0, 1.0, 1.0],
+    )
+    return _EntityInstance(env, entity, _PrefabReference(assetpath, env=env))
 
 
 def _is_crystal(assetpath):
@@ -102,7 +106,15 @@ def _in_entity_bounds(env, position):
     )
 
 
-def _spawn_entity(env, assetpath, position, rotation=0.0, flipped=False):
+def _spawn_entity(
+    env,
+    assetpath,
+    position,
+    rotation=0.0,
+    flipped=False,
+    scale=Vector2.zero,
+    _ladder_length=None,
+):
     if not isinstance(assetpath, str) or not assetpath:
         raise ValueError("entity asset path must be a non-empty string")
     if not _in_entity_bounds(env, position):
@@ -110,6 +122,26 @@ def _spawn_entity(env, assetpath, position, rotation=0.0, flipped=False):
     entity = WorldEntity(assetpath, position, rotation, flipped)
     env.world_entities.append(entity)
     return entity
+
+
+def _instantiate_entity(env, prefab, position, rotation=0.0):
+    if not isinstance(prefab, _PrefabReference):
+        raise TypeError("Instantiate requires a Resources.Load prefab reference")
+    if position is None:
+        raise TypeError("Instantiate requires a position")
+    scale = prefab.localScale
+    flipped = scale.x < 0
+    entity = _spawn_entity(
+        env,
+        prefab.path,
+        _position(position),
+        _rotation(rotation),
+        flipped,
+    )
+    if entity is None:
+        return Plaything()
+    entity.nbt["scale"] = _component_value(scale)
+    return _EntityInstance(env, entity, prefab)
 
 
 def _roll_crystal_effects(env):
@@ -209,14 +241,164 @@ def _raycast_down(env, origin, distance):
     return None
 
 
+def _solid_cell(env, x, y):
+    return (
+        0 <= x < env.width
+        and 0 <= y < env.height
+        and 1 <= int(env.worldBlocks[x, y]) <= 42
+    )
+
+
+class _RaycastHit:
+    __slots__ = ("point", "_hit")
+
+    def __init__(self, point=None):
+        self.point = Vector2.zero if point is None else point
+        self._hit = point is not None
+
+    def __bool__(self):
+        return self._hit
+
+
+def _ray_hit(origin, direction, distance):
+    return _RaycastHit(
+        Vector2(
+            origin[0] + direction[0] * distance,
+            origin[1] + direction[1] * distance,
+        )
+    )
+
+
+def _raycast_axis_aligned(env, origin, direction, distance, grid_origin):
+    grid_x, grid_y = grid_origin
+    cell_x = int(math.floor(grid_x))
+    cell_y = int(math.floor(grid_y))
+    if direction[0] < 0 and grid_x == cell_x:
+        cell_x -= 1
+    if direction[1] < 0 and grid_y == cell_y:
+        cell_y -= 1
+    if _solid_cell(env, cell_x, cell_y):
+        return _ray_hit(origin, direction, 0.0)
+
+    if direction[0]:
+        step = 1 if direction[0] > 0 else -1
+        while True:
+            boundary = cell_x + (1 if step > 0 else 0)
+            hit_distance = (boundary - grid_x) / direction[0]
+            if hit_distance > distance:
+                return _RaycastHit()
+            cell_x += step
+            if _solid_cell(env, cell_x, cell_y):
+                return _ray_hit(origin, direction, max(0.0, hit_distance))
+    else:
+        step = 1 if direction[1] > 0 else -1
+        while True:
+            boundary = cell_y + (1 if step > 0 else 0)
+            hit_distance = (boundary - grid_y) / direction[1]
+            if hit_distance > distance:
+                return _RaycastHit()
+            cell_y += step
+            if _solid_cell(env, cell_x, cell_y):
+                return _ray_hit(origin, direction, max(0.0, hit_distance))
+
+
+def _raycast_dda(env, origin, direction, distance, grid_origin):
+    grid_x, grid_y = grid_origin
+    cell_x = int(math.floor(grid_x))
+    cell_y = int(math.floor(grid_y))
+    step_x = 1 if direction[0] > 0 else -1
+    step_y = 1 if direction[1] > 0 else -1
+    if direction[0] < 0 and grid_x == cell_x:
+        cell_x -= 1
+    if direction[1] < 0 and grid_y == cell_y:
+        cell_y -= 1
+    if _solid_cell(env, cell_x, cell_y):
+        return _ray_hit(origin, direction, 0.0)
+
+    delta_x = abs(1.0 / direction[0])
+    delta_y = abs(1.0 / direction[1])
+    boundary_x = cell_x + (1 if step_x > 0 else 0)
+    boundary_y = cell_y + (1 if step_y > 0 else 0)
+    max_x = (boundary_x - grid_x) / direction[0]
+    max_y = (boundary_y - grid_y) / direction[1]
+
+    while True:
+        hit_distance = min(max_x, max_y)
+        if hit_distance > distance:
+            return _RaycastHit()
+        if math.isclose(max_x, max_y, rel_tol=0.0, abs_tol=1e-12):
+            next_x, next_y = cell_x + step_x, cell_y + step_y
+            if _solid_cell(env, next_x, cell_y):
+                return _ray_hit(origin, direction, hit_distance)
+            if _solid_cell(env, cell_x, next_y):
+                return _ray_hit(origin, direction, hit_distance)
+            cell_x, cell_y = next_x, next_y
+            max_x += delta_x
+            max_y += delta_y
+        elif max_x < max_y:
+            cell_x += step_x
+            max_x += delta_x
+        else:
+            cell_y += step_y
+            max_y += delta_y
+        if _solid_cell(env, cell_x, cell_y):
+            return _ray_hit(origin, direction, hit_distance)
+
+
+def _raycast_grid(env, origin, direction, distance):
+    origin = _position(origin)
+    direction = _position(direction)
+    distance = float(distance)
+    if distance <= 0:
+        return _RaycastHit()
+
+    direction_length = math.hypot(*direction)
+    if direction_length == 0:
+        return _RaycastHit()
+    direction = (
+        direction[0] / direction_length,
+        direction[1] / direction_length,
+    )
+    grid_origin = (
+        origin[0] + env.halfWidth,
+        origin[1] + env.halfHeight,
+    )
+    if direction[0] == 0 or direction[1] == 0:
+        return _raycast_axis_aligned(env, origin, direction, distance, grid_origin)
+    return _raycast_dda(env, origin, direction, distance, grid_origin)
+
+
+def _overlap_ground(env, position):
+    x, y = _position(position)
+    cell_x = int(math.floor(x + env.halfWidth))
+    cell_y = int(math.floor(y + env.halfHeight))
+    return _solid_cell(env, cell_x, cell_y)
+
+
 class _Physics2D:
-    def __init__(self, env):
+    def __init__(self, env, legacy_down=False):
         self._env = env
+        self._legacy_down = legacy_down
 
     def Raycast(self, origin, direction, distance, layer_mask=None):
-        if direction.y >= 0 or direction.x != 0:
-            raise NotImplementedError("generation currently supports downward raycasts")
-        return _raycast_down(self._env, origin, distance)
+        if self._legacy_down:
+            if direction.y >= 0 or direction.x != 0:
+                raise NotImplementedError(
+                    "generation currently supports downward raycasts"
+                )
+            return _raycast_down(self._env, origin, distance)
+        return _raycast_grid(self._env, origin, direction, distance)
+
+    def Linecast(self, start, end, layer_mask=None):
+        start = Vector2(_position(start))
+        end = Vector2(_position(end))
+        direction = end - start
+        return _raycast_grid(self._env, start, direction, direction.magnitude())
+
+    def OverlapPoint(self, position, layer_mask=None):
+        if _overlap_ground(self._env, position):
+            return Plaything(Vector2(_position(position)))
+        return Plaything()
 
 
 def _draw_circle(env, pos, tile_id, radius, chance=1.0):
@@ -268,28 +450,306 @@ def _generate_block_circle(
 
 
 class _PrefabReference:
-    def __init__(self, path, child_index=None):
+    def __init__(self, path, child_index=None, env=None):
         self.path = path
         self.child_index = child_index
+        self._env = env
 
     @property
     def transform(self):
         return self
 
     def GetChild(self, index):
-        return _PrefabReference(self.path, int(index))
+        return _PrefabReference(self.path, int(index), self._env)
 
     def GetComponent(self, _component):
         return self
 
+    def _entity_data(self):
+        if self._env is None:
+            return {}
+        template = self._env._package.get("structures", {}).get(self.path, {})
+        entities = template.get("entities", ())
+        if self.child_index is not None:
+            selected = [
+                entity
+                for entity in entities
+                if entity.get("parent_child_index") == self.child_index
+            ]
+            if selected:
+                return selected[0]
+        return next(
+            (
+                entity
+                for entity in entities
+                if entity.get("is_direct_child", False)
+            ),
+            next(iter(entities), {}),
+        )
+
+    @property
+    def eulerAngles(self):
+        return Vector3(0.0, 0.0, float(self._entity_data().get("rotation_deg", 0.0)))
+
+    @property
+    def localScale(self):
+        scale = self._entity_data().get("scale", {})
+        return Vector3(
+            float(scale.get("x", 1.0)),
+            float(scale.get("y", 1.0)),
+            float(scale.get("z", 1.0)),
+        )
+
+    @property
+    def require_ground(self):
+        return bool(self._entity_data().get("require_ground", False))
+
+    @property
+    def has_building_entity(self):
+        return bool(self._entity_data())
+
 
 class _Resources:
-    @staticmethod
-    def Load(*args):
+    def __init__(self, env):
+        self._env = env
+
+    def Load(self, *args):
         path = args[-1]
         if not isinstance(path, str):
             raise TypeError("resource path must be a string")
-        return _PrefabReference(path)
+        return _PrefabReference(path, env=self._env)
+
+
+class _ComponentType:
+    __slots__ = ("name",)
+
+    def __init__(self, name):
+        self.name = name
+
+
+class _ComponentCallback:
+    __slots__ = ("_component", "_name")
+
+    def __init__(self, component, name):
+        self._component = component
+        self._name = name
+
+    def __call__(self, *_args, **_kwargs):
+        return None
+
+
+class _EntityComponent:
+    __slots__ = ("_entity", "_name", "_require_ground", "_values")
+
+    def __init__(self, entity, name, require_ground=False):
+        object.__setattr__(self, "_entity", entity)
+        object.__setattr__(self, "_name", name)
+        object.__setattr__(self, "_require_ground", require_ground)
+        object.__setattr__(self, "_values", {})
+
+    def _component_data(self):
+        return self._entity.nbt.setdefault("components", {}).setdefault(
+            self._name, {}
+        )
+
+    def __getattr__(self, name):
+        if name == "requireGround":
+            data = self._component_data()
+            data.setdefault(name, self._require_ground)
+            return self._values.get(name, data[name])
+        if name == "points":
+            return self._values.setdefault(name, self._component_data().setdefault(name, []))
+        if name in self._values:
+            return self._values[name]
+        data = self._component_data()
+        if name in data:
+            return data[name]
+        return _ComponentCallback(self, name)
+
+    def __setattr__(self, name, value):
+        if name.startswith("_"):
+            object.__setattr__(self, name, value)
+            return
+        self._values[name] = value
+        if name != "points":
+            self._component_data()[name] = _component_value(value)
+
+
+def _component_value(value):
+    if hasattr(value, "x") and hasattr(value, "y"):
+        coordinates = [float(value.x), float(value.y)]
+        if hasattr(value, "z"):
+            coordinates.append(float(value.z if value.z is not None else 1.0))
+        return coordinates
+    if isinstance(value, (tuple, list)):
+        return [_component_value(component) for component in value]
+    return value
+
+
+class _EntityTransform:
+    __slots__ = ("_entity",)
+
+    def __init__(self, entity):
+        self._entity = entity
+
+    @property
+    def position(self):
+        return Vector2(self._entity.position)
+
+    @position.setter
+    def position(self, value):
+        self._entity.position = _position(value)
+
+    @property
+    def eulerAngles(self):
+        return Vector3(0.0, 0.0, self._entity.rotation)
+
+    @property
+    def localScale(self):
+        scale = self._entity.nbt.get("scale")
+        if scale is None:
+            scale = [-1.0 if self._entity.is_flipped else 1.0, 1.0, 1.0]
+        return Vector3(*scale)
+
+    @localScale.setter
+    def localScale(self, value):
+        scale = _component_value(value)
+        if len(scale) == 2:
+            scale.append(1.0)
+        self._entity.is_flipped = scale[0] < 0
+        self._entity.nbt["scale"] = scale
+
+    def GetChild(self, _index):
+        return self
+
+
+class _EntityInstance:
+    __slots__ = ("_env", "_entity", "_prefab", "transform")
+
+    def __init__(self, env, entity, prefab):
+        self._env = env
+        self._entity = entity
+        self._prefab = prefab
+        self.transform = _EntityTransform(entity)
+
+    def GetComponent(self, component):
+        name = getattr(component, "name", getattr(component, "__name__", str(component)))
+        if name == "BuildingEntity" and not self._prefab.has_building_entity:
+            return Plaything()
+        return _EntityComponent(
+            self._entity,
+            name,
+            require_ground=self._prefab.require_ground if name == "BuildingEntity" else False,
+        )
+
+
+class _ChunkUpdatedEvent:
+    __slots__ = ("_env", "_x", "_y")
+
+    def __init__(self, env, x, y):
+        self._env = env
+        self._x = int(x)
+        self._y = int(y)
+
+    def AddListener(self, listener):
+        component = getattr(listener, "_component", None)
+        if component is None:
+            return
+        entity = component._entity
+        listeners = entity.nbt.setdefault("chunkUpdatedListeners", [])
+        listeners.append(
+            {
+                "chunk": [self._x, self._y],
+                "component": component._name,
+                "callback": listener._name,
+            }
+        )
+
+
+class _ChunkUpdated:
+    def __init__(self, env):
+        self._env = env
+
+    def __getitem__(self, index):
+        if not isinstance(index, tuple) or len(index) != 2:
+            raise TypeError("ChunkUpdated indices must be an (x, y) pair")
+        return _ChunkUpdatedEvent(self._env, index[0], index[1])
+
+
+class _BodyProxy:
+    def __init__(self, env):
+        self._env = env
+
+    @property
+    def transform(self):
+        return self
+
+    @property
+    def position(self):
+        return self._env.bodypos
+
+
+class _Quaternion:
+    identity = 0.0
+
+    @staticmethod
+    def Euler(*angles):
+        if len(angles) == 1:
+            return _rotation(angles[0])
+        if len(angles) != 3:
+            raise TypeError("Quaternion.Euler expects a Vector3 or three angles")
+        return float(angles[2])
+
+
+class _Color:
+    gray = (0.5, 0.5, 0.5, 1.0)
+    white = (1.0, 1.0, 1.0, 1.0)
+
+    @staticmethod
+    def Lerp(first, second, amount):
+        return tuple(
+            float(a + (b - a) * amount) for a, b in zip(first, second)
+        )
+
+
+class _UnityObject:
+    def __init__(self, env):
+        self._env = env
+
+    def Instantiate(self, *args, **kwargs):
+        prefab = kwargs.pop("original", None)
+        if prefab is None:
+            prefab = next(
+                (arg for arg in args if isinstance(arg, _PrefabReference)), None
+            )
+        if prefab is None:
+            raise TypeError("Instantiate requires a packaged prefab reference")
+
+        position = kwargs.pop("position", None)
+        if position is None:
+            position = next(
+                (
+                    arg
+                    for arg in args
+                    if arg is not prefab
+                    and not isinstance(arg, (int, float))
+                    and not isinstance(arg, _PrefabReference)
+                ),
+                None,
+            )
+        rotation = kwargs.pop("rotation", None)
+        if rotation is None:
+            rotation = next(
+                (
+                    arg
+                    for arg in args
+                    if arg is not prefab
+                    and arg is not position
+                    and isinstance(arg, (int, float))
+                ),
+                0.0,
+            )
+        return _instantiate_entity(self._env, prefab, position, rotation)
 
 
 class _FluidGrid:
@@ -368,6 +828,9 @@ class Environment:
         self.world_entities = world_state.world_entities
         self.worldBuildingEntities = self.world_entities
         self.bodypos = Vector2.zero
+        self.body = _BodyProxy(self)
+        self._packaged_world_place_entities = None
+        self.PlayerCamera = SimpleNamespace(main=SimpleNamespace(body=self.body))
         self.fluid = world_state.world_blocks
         self.xs_state = world_state.random_state
         self.xs_value = xs_value
@@ -378,10 +841,16 @@ class Environment:
             self.xs_state, xs_range_ambig, xs_range_float, xs_range_int
         )
         self.UnityEngine = make_unity_engine(self.Random)
+        self.UnityEngine.Object = _UnityObject(self)
+        self.UnityEngine.Quaternion = _Quaternion
+        self.UnityEngine.Color = _Color
         self.Vector2 = self.Vector2Int = Vector2
-        self.Vector3Int = Vector3
+        self.Vector3 = self.Vector3Int = Vector3
+        self.Quaternion = _Quaternion
+        self.Color = _Color
         self.Math = Math
         self.Mathf = Mathf
+        self.MathF = Math
         self.math = math
         self.np = np
         self.random_choice = random.choice
@@ -392,15 +861,22 @@ class Environment:
         self.GetRunSettingFloat = world_state.run_settings.GetRunSettingFloat
         self.biomeOverride = None
         self.fillnet = self.fillstart = self.fillorder = self.groundy = None
-        self.Physics2D = _Physics2D(self)
+        self.Physics2D = _Physics2D(self, legacy_down=True)
+        self.EntityPhysics2D = _Physics2D(self)
         self.LayerMask = Plaything()
+        self.ChunkUpdated = _ChunkUpdated(self)
         self.fluid_manager = _FluidManager(self)
         self.fluid_manager._env = self
         self.FluidManager = SimpleNamespace(main=self.fluid_manager)
-        self.AudioSource = Plaything()
+        self.AudioSource = _ComponentType("AudioSource")
+        self.BuildingEntity = _ComponentType("BuildingEntity")
+        self.Climbable = _ComponentType("Climbable")
+        self.Item = _ComponentType("Item")
+        self.SpriteRenderer = _ComponentType("SpriteRenderer")
+        self.StalactiteDropper = _ComponentType("StalactiteDropper")
         self.CrystalBehaviour = Plaything()
-        self.Resources = _Resources()
-        self.GameObject = Plaything()
+        self.Resources = _Resources(self)
+        self.GameObject = _ComponentType("GameObject")
         self.Tilemap = Plaything()
         self.utils_create = lambda *args, **kwargs: utils_create(self, *args, **kwargs)
         self.UpdateWorld = lambda: self._consolelog("UpdateWorld called...")
@@ -413,7 +889,7 @@ class Environment:
         self.DrawLine = self._draw_line
         self.DrawEmptyLine = lambda a, b, thickness: self._draw_line(a, b, thickness, 0)
         self.WorldToBlockPos = lambda pos: Vector2(
-            round(pos.x + self.halfWidth), round(pos.y + self.halfHeight)
+            int(pos.x + self.halfWidth), int(pos.y + self.halfHeight)
         )
         self.BlockToWorldPos = lambda pos: Vector2(
             pos.x - self.halfWidth - 0.5, pos.y - self.halfHeight - 0.5
@@ -430,6 +906,9 @@ class Environment:
         self.SetLoadingText = self._consolelog
         self.PlaceLiquids = self._place_liquids
         self.WorldGenerateWorldBorders = self._generate_world_borders
+        self.GetBlock = self._get_block
+        self.isSoil = self._is_soil
+        self.GetClosestChunk = self._get_closest_chunk
 
         self.isMercRun = world_state.force_merc_run
         self.ItemLock = Plaything()
@@ -444,8 +923,110 @@ class Environment:
                 "worldBuildingEntities": self.world_entities,
                 "worldBlocks": self.worldBlocks,
                 "worldEntities": self.world_entities,
+                "DistributeEntities": self.DistributeEntities,
+                "WorldPlaceEntities": self.WorldPlaceEntities,
             }
         )
+
+    def DistributeEntities(
+        self,
+        bas_obj,
+        min_per_chunk,
+        max_per_chunk,
+        spawn_y_offset=0.0,
+        random_rotation=0.0,
+        spawn_y_offset_deviation=0.0,
+        spawn_in_ground=False,
+        random_flip=False,
+        check_func=None,
+        is_trap=False,
+        direction=Vector2.zero,
+        force_flip=False,
+    ):
+        if direction == Vector2.zero:
+            direction = Vector2.down
+
+        count = (
+            self.chunkWidth
+            * self.chunkHeight
+            * _next_random(self, xs_range_float, min_per_chunk, max_per_chunk)
+        )
+        for _ in range(math.ceil(max(0.0, count))):
+            x = _next_random(
+                self, xs_range_ambig, 0 - int(self.halfWidth), self.halfWidth
+            )
+            maximum_y = (
+                self.bodypos.y - 5.0 if is_trap else self.halfHeight
+            )
+            y = _next_random(
+                self, xs_range_ambig, 0 - int(self.halfHeight), maximum_y
+            )
+            position = Vector2(x, y)
+            if _overlap_ground(self, position) and not spawn_in_ground:
+                continue
+
+            hit = _raycast_grid(self, position, direction, self.CHUNKSIZE)
+            if not hit:
+                continue
+            point = hit.point
+            if not (
+                abs(point.x) < self.halfWidth - 1.0
+                and abs(point.y) < self.halfHeight - 1.0
+            ):
+                continue
+            block_position = self.WorldToBlockPos(point - Vector2.up * 0.5)
+            if check_func is not None and not check_func(block_position):
+                continue
+
+            spawn_offset = _next_random(
+                self,
+                xs_range_float,
+                spawn_y_offset - spawn_y_offset_deviation,
+                spawn_y_offset + spawn_y_offset_deviation,
+            )
+            base_rotation = _rotation(bas_obj.transform.eulerAngles)
+            rotation_offset = _next_random(
+                self, xs_range_float, 0.0 - random_rotation, random_rotation
+            )
+            instance = _instantiate_entity(
+                self,
+                bas_obj,
+                point - direction * spawn_offset,
+                base_rotation + rotation_offset,
+            )
+            if not instance:
+                continue
+
+            building_entity = instance.GetComponent(self.BuildingEntity)
+            if building_entity:
+                instance.transform.position = (
+                    instance.transform.position + Vector2.down
+                )
+                placed_on = self.WorldToBlockPos(point + direction * 0.5)
+                building_entity.blockPlacedOn = placed_on
+                if building_entity.requireGround:
+                    self.ChunkUpdated[
+                        int(placed_on.x / self.CHUNKSIZE),
+                        int(placed_on.y / self.CHUNKSIZE),
+                    ].AddListener(building_entity.CheckSeating)
+
+            if random_flip:
+                instance.transform.localScale = Vector3(
+                    -1.0
+                    if _next_random(self, xs_range_float, 0.0, 1.0) > 0.5
+                    else 1.0,
+                    1.0,
+                    1.0,
+                )
+            if force_flip:
+                instance.transform.localScale = Vector3(-1.0, 1.0, 1.0)
+
+    async def WorldPlaceEntities(self):
+        if self._packaged_world_place_entities is None:
+            raise RuntimeError("packaged WorldPlaceEntities is not initialized")
+        result = await self._packaged_world_place_entities()
+        self.as_dict["xs_state"] = tuple(self.xs_state)
+        return result
 
     def _draw_line(self, a, b, thickness, tile_id):
         x0, y0 = int(a.x), int(a.y)
@@ -464,6 +1045,18 @@ class Environment:
         if not 0 <= block <= 42:
             raise ValueError(f"solid tile ID out of range: {block}")
         self.worldBlocks[x, y] = block
+
+    def _get_block(self, pos):
+        x = int(Mathf.Clamp(pos.x, 0, self.width - 1))
+        y = int(Mathf.Clamp(pos.y, 0, self.height - 1))
+        return int(self.worldBlocks[x, y])
+
+    def _is_soil(self, pos):
+        block = self._get_block(pos)
+        return block in (2, 15, 16, 23) or 30 < block < 34
+
+    def _get_closest_chunk(self, _pos):
+        return SimpleNamespace(transform=Plaything())
 
     def _generate_object_at_pos(
         self, pos, prefab, chance=1.0, gen_mode=False, *args, **kwargs
@@ -825,6 +1418,7 @@ def _place_template(env, template, origin, chance=1.0, child_index=None):
         roots = [tilemap for tilemap in tilemaps if tilemap.get("is_root")]
         if roots:
             tilemaps = roots
+
     for tilemap in tilemaps:
         for x, y, tile_id in tilemap.get("tiles", ()):
             if _next_random(env, xs_range_float, 0.0, 1.0) >= chance:
@@ -841,6 +1435,7 @@ def _place_template(env, template, origin, chance=1.0, child_index=None):
 
 def _place_entities(env, template, world_origin):
     for entry in template.get("entities", ()):
+        print(entry)
         if not entry.get("is_direct_child", True):
             continue
         pos = entry["position"]

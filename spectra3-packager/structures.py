@@ -343,6 +343,8 @@ def _extract_entities(by_fileid, tilemap_bounds, filepath):
             "position": position,
             "scale": scale,
             "rotation_deg": rotation,
+            "require_ground": str(entity_script.get("requireGround", "0")).lower()
+            in ("1", "true"),
             "is_direct_child": is_direct_child,
             "parent_child_index": parent_child_index,
         }
@@ -417,6 +419,7 @@ def build_structure_package(resources, output_path):
                     "position": entity["position"],
                     "scale": entity["scale"],
                     "rotation_deg": entity["rotation_deg"],
+                    "require_ground": entity["require_ground"],
                     "length": entity["length"],
                     "is_direct_child": entity["is_direct_child"],
                     "parent_child_index": entity["parent_child_index"],
