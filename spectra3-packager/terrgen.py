@@ -795,7 +795,11 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('jumppad'), 0.6 * totalTrapRarity, 0.8 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
         num = chunkWidth * chunkHeight * xs_range_float(0.2, 0.3) * totalLootRarity
         num2 = 0
+        _cooperative_yield_0 = 0
         while num2 < num:
+            _cooperative_yield_0 += 1
+            if _cooperative_yield_0 % 128 == 0:
+                await _yield_control(None)
             vector = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
             if not EntityPhysics2D.OverlapPoint(vector, LayerMask.GetMask('Ground')):
                 raycastHit2D = EntityPhysics2D.Raycast(vector, Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
@@ -804,7 +808,11 @@ async def WorldPlaceEntities():
             num2 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.8, 1.0)
         num3 = 0
+        _cooperative_yield_1 = 0
         while num3 < num:
+            _cooperative_yield_1 += 1
+            if _cooperative_yield_1 % 128 == 0:
+                await _yield_control(None)
             vector2 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
             if not EntityPhysics2D.OverlapPoint(vector2, LayerMask.GetMask('Ground')) and (not EntityPhysics2D.Raycast(vector2, Vector2.down, 12.0, LayerMask.GetMask('Ground'))):
                 raycastHit2D2 = EntityPhysics2D.Linecast(vector2, vector2 + Vector2.down * 25.0, LayerMask.GetMask('Ground'))
@@ -817,7 +825,11 @@ async def WorldPlaceEntities():
             num3 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.3, 0.5)
         num4 = 0
+        _cooperative_yield_2 = 0
         while num4 < num:
+            _cooperative_yield_2 += 1
+            if _cooperative_yield_2 % 128 == 0:
+                await _yield_control(None)
             vector4 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
             if not EntityPhysics2D.OverlapPoint(vector4, LayerMask.GetMask('Ground')):
                 raycastHit2D3 = EntityPhysics2D.Raycast(vector4, Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
@@ -827,7 +839,11 @@ async def WorldPlaceEntities():
         num = chunkWidth * chunkHeight * xs_range_float(0.015, 0.02) * totalLootRarity
         if biomeDepth == 0:
             num5 = 0
+            _cooperative_yield_3 = 0
             while num5 < num:
+                _cooperative_yield_3 += 1
+                if _cooperative_yield_3 % 128 == 0:
+                    await _yield_control(None)
                 vector5 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfWidth), halfWidth))
                 if not EntityPhysics2D.OverlapPoint(vector5, LayerMask.GetMask('Ground')):
                     raycastHit2D4 = EntityPhysics2D.Raycast(vector5, Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
@@ -864,12 +880,20 @@ async def WorldPlaceEntities():
             DistributeEntities(Resources.Load('barbedwirefence'), 0.7 * totalTrapRarity, 0.8 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
         num6 = chunkWidth * chunkHeight * xs_range_float(0.3, 0.4)
         num7 = 0
+        _cooperative_yield_4 = 0
         while num7 < num6:
+            _cooperative_yield_4 += 1
+            if _cooperative_yield_4 % 128 == 0:
+                await _yield_control(None)
             UnityEngine.Object.Instantiate(Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight)), Resources.Load('oilpipe'), Quaternion.Euler(0.0, 0.0, xs_value() * 360.0))
             num7 += 1
         num6 = chunkWidth * chunkHeight * xs_range_float(0.12, 0.15) * totalTrapRarity * (1.0 if biomeDepth == 2 else 0.66)
         num8 = 0
+        _cooperative_yield_5 = 0
         while num8 < num6:
+            _cooperative_yield_5 += 1
+            if _cooperative_yield_5 % 128 == 0:
+                await _yield_control(None)
             vector6 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
             if not EntityPhysics2D.OverlapPoint(vector6, LayerMask.GetMask('Ground')):
                 num9 = 1.0 if xs_value() > 0.5 else -1.0
@@ -879,7 +903,11 @@ async def WorldPlaceEntities():
             num8 += 1
         num6 = chunkWidth * chunkHeight * xs_range_float(1.5, 2.0) * totalTrapRarity
         num10 = 0
+        _cooperative_yield_6 = 0
         while num10 < num6:
+            _cooperative_yield_6 += 1
+            if _cooperative_yield_6 % 128 == 0:
+                await _yield_control(None)
             vector7 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
             if not EntityPhysics2D.OverlapPoint(vector7, LayerMask.GetMask('Ground')):
                 raycastHit2D6 = EntityPhysics2D.Raycast(vector7, Vector2.up, CHUNKSIZE * 2, LayerMask.GetMask('Ground'))
@@ -890,7 +918,11 @@ async def WorldPlaceEntities():
             num10 += 1
         num6 = chunkWidth * chunkHeight * xs_range_float(6.0, 7.0) * (1.0 if biomeDepth == 2 else 0.1)
         num11 = 0
+        _cooperative_yield_7 = 0
         while num11 < num6:
+            _cooperative_yield_7 += 1
+            if _cooperative_yield_7 % 128 == 0:
+                await _yield_control(None)
             vector8 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
             if not EntityPhysics2D.OverlapPoint(vector8, LayerMask.GetMask('Ground')):
                 raycastHit2D7 = EntityPhysics2D.Raycast(vector8, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
@@ -919,7 +951,11 @@ async def WorldPlaceEntities():
     elif biomeDepth == 4:
         num13 = chunkWidth * chunkHeight * xs_range_float(4.0, 5.0)
         num14 = 0
+        _cooperative_yield_8 = 0
         while num14 < num13:
+            _cooperative_yield_8 += 1
+            if _cooperative_yield_8 % 128 == 0:
+                await _yield_control(None)
             vector9 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
             if not EntityPhysics2D.OverlapPoint(vector9, LayerMask.GetMask('Ground')):
                 raycastHit2D9 = EntityPhysics2D.Raycast(vector9, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
@@ -950,7 +986,11 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('overgrowntick'), 0.1 * totalTrapRarity, 0.12 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
         DistributeEntities(Resources.Load('caveticks'), 0.15 * totalTrapRarity, 0.16 * totalTrapRarity, 4.8, 0.0, 0.0, False, False, None, True)
         num16 = 0
+        _cooperative_yield_9 = 0
         while num16 < 3:
+            _cooperative_yield_9 += 1
+            if _cooperative_yield_9 % 128 == 0:
+                await _yield_control(None)
             utils_create('thornbackelder', Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), body.transform.position.y - 100.0)), Quaternion.identity)
             num16 += 1
         DistributeEntities(Resources.Load('stoneplant'), 0.4, 0.5, 1.9, 10.0, 0.1, False, True, lambda pos3: isSoil(pos3))
@@ -977,7 +1017,11 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('grabberplant'), 0.4 * totalTrapRarity, 0.5 * totalTrapRarity, 0.0, 0.0, 0.0, False, False, None, True)
         num13 = chunkWidth * chunkHeight * xs_range_float(6.0, 7.0)
         num17 = 0
+        _cooperative_yield_10 = 0
         while num17 < num13:
+            _cooperative_yield_10 += 1
+            if _cooperative_yield_10 % 128 == 0:
+                await _yield_control(None)
             UnityEngine.Object.Instantiate(Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight)), Resources.Load('wallflower'), Quaternion.Euler(0.0, 0.0, xs_value() * 360.0))
             num17 += 1
         PlaceCrystals()
@@ -1006,7 +1050,11 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('fan'), 0.2 * totalTrapRarity, 0.2 * totalTrapRarity, 0.625, 0.0, 0.0, False, False, None, True)
         num18 = chunkWidth * chunkHeight * xs_range_float(2.6, 2.8) * totalTrapRarity
         num19 = 0
+        _cooperative_yield_11 = 0
         while num19 < num18:
+            _cooperative_yield_11 += 1
+            if _cooperative_yield_11 % 128 == 0:
+                await _yield_control(None)
             vector10 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
             if not EntityPhysics2D.OverlapPoint(vector10, LayerMask.GetMask('Ground')):
                 raycastHit2D11 = EntityPhysics2D.Raycast(vector10, Vector2.up, CHUNKSIZE * 8, LayerMask.GetMask('Ground'))
@@ -1017,7 +1065,11 @@ async def WorldPlaceEntities():
             num19 += 1
         num18 = chunkWidth * chunkHeight * xs_range_float(0.24, 0.3) * totalTrapRarity
         num20 = 0
+        _cooperative_yield_12 = 0
         while num20 < num18:
+            _cooperative_yield_12 += 1
+            if _cooperative_yield_12 % 128 == 0:
+                await _yield_control(None)
             vector11 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
             if not EntityPhysics2D.OverlapPoint(vector11, LayerMask.GetMask('Ground')):
                 num21 = 1.0 if xs_value() > 0.5 else -1.0
@@ -1052,7 +1104,11 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('grabbershroom'), 0.5 * totalTrapRarity, 0.6 * totalTrapRarity, 1.8, 10.0, 0.2, False, True, None, True)
         num22 = chunkWidth * chunkHeight * xs_range_float(3.0, 4.0)
         num23 = 0
+        _cooperative_yield_13 = 0
         while num23 < num22:
+            _cooperative_yield_13 += 1
+            if _cooperative_yield_13 % 128 == 0:
+                await _yield_control(None)
             vector12 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
             if not EntityPhysics2D.OverlapPoint(vector12, LayerMask.GetMask('Ground')):
                 raycastHit2D13 = EntityPhysics2D.Raycast(vector12, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
@@ -1132,7 +1188,11 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('fan'), 0.15 * totalTrapRarity, 0.175 * totalTrapRarity, 0.625, 0.0, 0.0, False, False, None, True)
         num25 = chunkWidth * chunkHeight * xs_range_float(0.21, 0.21) * totalTrapRarity
         num26 = 0
+        _cooperative_yield_14 = 0
         while num26 < num25:
+            _cooperative_yield_14 += 1
+            if _cooperative_yield_14 % 128 == 0:
+                await _yield_control(None)
             vector14 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), PlayerCamera.main.body.transform.position.y - 5.0))
             if not EntityPhysics2D.OverlapPoint(vector14, LayerMask.GetMask('Ground')):
                 num27 = 1.0 if xs_value() > 0.5 else -1.0
@@ -1153,13 +1213,21 @@ async def WorldPlaceEntities():
         DistributeEntities(Resources.Load('brownshroom'), 4.0, 5.0, 0.9, 10.0, 0.0, False, True)
         DistributeEntities(Resources.Load('pop'), 1.0, 1.0, 2.0, 20.0, 0.2, False, True, lambda pos3: GetBlock(pos3) == 40 or isSoil(pos3))
         num28 = 0
+        _cooperative_yield_15 = 0
         while num28 < chunkWidth * chunkHeight * 0.25:
+            _cooperative_yield_15 += 1
+            if _cooperative_yield_15 % 128 == 0:
+                await _yield_control(None)
             vector15 = Vector3(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0.0, halfHeight))
             utils_create('Special/wallholes', vector15, Quaternion.Euler(Vector3(0.0, 0.0, xs_value() * 360.0)), GetClosestChunk(WorldToBlockPos(vector15)).transform).GetComponent(AudioSource).pitch = xs_range_float(0.8, 1.2)
             num28 += 1
         num29 = chunkWidth * chunkHeight * xs_range_float(1.5, 1.5)
         num30 = 0
+        _cooperative_yield_16 = 0
         while num30 < num29:
+            _cooperative_yield_16 += 1
+            if _cooperative_yield_16 % 128 == 0:
+                await _yield_control(None)
             vector16 = Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight))
             if not EntityPhysics2D.OverlapPoint(vector16, LayerMask.GetMask('Ground')):
                 raycastHit2D16 = EntityPhysics2D.Raycast(vector16, Vector2.up, CHUNKSIZE * 4, LayerMask.GetMask('Ground'))
@@ -1197,34 +1265,206 @@ async def WorldGenerateStructures():
         num = None
         if biomeDepth > 0:
             num = chunkWidth * chunkHeight * xs_range_float(0.05, 0.07) * totalLootRarity
-            try_generate_specific(num, 'BioContainer', 1.0, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
+            i = 0
+            _cooperative_yield_0 = 0
+            while i < num:
+                _cooperative_yield_0 += 1
+                if _cooperative_yield_0 % 128 == 0:
+                    await _yield_control(None)
+                vector = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+                raycastHit2D = Physics2D.Raycast(vector, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+                if raycastHit2D:
+                    vector = raycastHit2D.point
+                pos = WorldToBlockPos(vector)
+                GenerateBlockCircle(vector, 16, 3, 0.8, 0.0, True)
+                GenerateBlockCircle(vector, 20, 4, 0.3, 0.0, True)
+                GenerateBlockCircle(vector, 16, 0, 0.15, 0.0, True)
+                GenerateObjectAtPos(pos, Resources.Load(GameObject, 'BioContainer').transform.GetChild(0).GetComponent(Tilemap), 1.0, True)
+                GenerateEntityAtPos(BlockToWorldPos(pos), Resources.Load(GameObject, 'BioContainer'))
+                i += 1
             num = chunkWidth * chunkHeight * xs_range_float(0.09, 0.12) * totalLootRarity
-            try_generate_specific(num, 'Structures/SteelBridge', 0.85, True, ground=False, entity=True)
+            j = 0
+            _cooperative_yield_1 = 0
+            while j < num:
+                _cooperative_yield_1 += 1
+                if _cooperative_yield_1 % 128 == 0:
+                    await _yield_control(None)
+                pos2 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+                pos3 = WorldToBlockPos(pos2)
+                GenerateObjectAtPos(pos3, Resources.Load(GameObject, 'Structures/SteelBridge').GetComponent(Tilemap), 0.85, True)
+                GenerateEntityAtPos(BlockToWorldPos(pos3), Resources.Load(GameObject, 'Structures/SteelBridge'))
+                j += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.06, 0.08) * totalLootRarity
-        try_generate_specific(num, 'Structures/CratePod', 0.82, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
-        try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        k = 0
+        _cooperative_yield_2 = 0
+        while k < num:
+            _cooperative_yield_2 += 1
+            if _cooperative_yield_2 % 128 == 0:
+                await _yield_control(None)
+            vector2 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D2 = Physics2D.Raycast(vector2, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D2:
+                vector2 = raycastHit2D2.point
+            pos4 = WorldToBlockPos(vector2)
+            GenerateBlockCircle(vector2, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector2, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos4, Resources.Load(GameObject, 'Structures/CratePod').GetComponent(Tilemap), 0.82, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos4), Resources.Load(GameObject, 'Structures/CratePod'))
+            k += 1
+        l = 0
+        _cooperative_yield_3 = 0
+        while l < num:
+            _cooperative_yield_3 += 1
+            if _cooperative_yield_3 % 128 == 0:
+                await _yield_control(None)
+            vector3 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D3 = Physics2D.Raycast(vector3, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D3:
+                vector3 = raycastHit2D3.point
+            pos5 = WorldToBlockPos(vector3)
+            GenerateBlockCircle(vector3, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector3, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos5, Resources.Load(GameObject, 'Structures/MiniPod').GetComponent(Tilemap), 0.88, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos5), Resources.Load(GameObject, 'Structures/MiniPod'))
+            l += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.045, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelThing', 0.9, True, ground=True, entity=False, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        m = 0
+        _cooperative_yield_4 = 0
+        while m < num:
+            _cooperative_yield_4 += 1
+            if _cooperative_yield_4 % 128 == 0:
+                await _yield_control(None)
+            vector4 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D4 = Physics2D.Raycast(vector4, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D4:
+                vector4 = raycastHit2D4.point
+            pos6 = WorldToBlockPos(vector4)
+            GenerateBlockCircle(vector4, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector4, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos6, Resources.Load(GameObject, 'Structures/SteelThing').GetComponent(Tilemap), 0.9, True)
+            m += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
+        n = 0
+        _cooperative_yield_5 = 0
+        while n < num:
+            _cooperative_yield_5 += 1
+            if _cooperative_yield_5 % 128 == 0:
+                await _yield_control(None)
+            vector5 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D5 = Physics2D.Raycast(vector5, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D5:
+                vector5 = raycastHit2D5.point
+            pos7 = WorldToBlockPos(vector5)
+            GenerateObjectAtPos(pos7, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.94, True)
+            n += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
+        num2 = 0
+        _cooperative_yield_6 = 0
+        while num2 < num:
+            _cooperative_yield_6 += 1
+            if _cooperative_yield_6 % 128 == 0:
+                await _yield_control(None)
+            vector6 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D6 = Physics2D.Raycast(vector6, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D6:
+                vector6 = raycastHit2D6.point
+            pos8 = WorldToBlockPos(vector6)
+            GenerateObjectAtPos(pos8, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.94, True)
+            num2 += 1
         GenerateLifePods(xs_range_float(0.088, 0.1))
     elif biomeDepth == 2 or biomeDepth == 3:
         GenerateDropCapsules(xs_range_float(0.12, 0.13))
         GenerateCollapsedPods(xs_range_float(0.066, 0.077) * (1.0 if biomeDepth == 2 else 2.5))
         await _yield_control(None)
         num = chunkWidth * chunkHeight * xs_range_float(0.05, 0.07) * totalLootRarity
-        try_generate_specific(num, 'BioContainer', 1.0, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
+        num3 = 0
+        _cooperative_yield_7 = 0
+        while num3 < num:
+            _cooperative_yield_7 += 1
+            if _cooperative_yield_7 % 128 == 0:
+                await _yield_control(None)
+            vector7 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D7 = Physics2D.Raycast(vector7, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D7:
+                vector7 = raycastHit2D7.point
+            pos9 = WorldToBlockPos(vector7)
+            GenerateBlockCircle(vector7, 16, 3, 0.8, 0.0, True)
+            GenerateBlockCircle(vector7, 20, 4, 0.3, 0.0, True)
+            GenerateBlockCircle(vector7, 16, 0, 0.15, 0.0, True)
+            GenerateObjectAtPos(pos9, Resources.Load(GameObject, 'BioContainer').transform.GetChild(0).GetComponent(Tilemap), 1.0, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos9), Resources.Load(GameObject, 'BioContainer'))
+            num3 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.04, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/MedicalBuilding', 0.98, True, ground=True, entity=True)
+        num4 = 0
+        _cooperative_yield_8 = 0
+        while num4 < num:
+            _cooperative_yield_8 += 1
+            if _cooperative_yield_8 % 128 == 0:
+                await _yield_control(None)
+            vector8 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D8 = Physics2D.Raycast(vector8, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D8:
+                vector8 = raycastHit2D8.point
+            pos10 = WorldToBlockPos(vector8)
+            GenerateObjectAtPos(pos10, Resources.Load(GameObject, 'Structures/MedicalBuilding').GetComponent(Tilemap), 0.98, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos10), Resources.Load(GameObject, 'Structures/MedicalBuilding'))
+            num4 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.09, 0.12) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelBridge', 0.95, True, ground=False, entity=True)
-        try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num5 = 0
+        _cooperative_yield_9 = 0
+        while num5 < num:
+            _cooperative_yield_9 += 1
+            if _cooperative_yield_9 % 128 == 0:
+                await _yield_control(None)
+            pos11 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos12 = WorldToBlockPos(pos11)
+            GenerateObjectAtPos(pos12, Resources.Load(GameObject, 'Structures/SteelBridge').GetComponent(Tilemap), 0.95, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos12), Resources.Load(GameObject, 'Structures/SteelBridge'))
+            num5 += 1
+        num6 = 0
+        _cooperative_yield_10 = 0
+        while num6 < num:
+            _cooperative_yield_10 += 1
+            if _cooperative_yield_10 % 128 == 0:
+                await _yield_control(None)
+            vector9 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D9 = Physics2D.Raycast(vector9, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D9:
+                vector9 = raycastHit2D9.point
+            pos13 = WorldToBlockPos(vector9)
+            GenerateBlockCircle(vector9, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector9, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos13, Resources.Load(GameObject, 'Structures/MiniPod').GetComponent(Tilemap), 0.88, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos13), Resources.Load(GameObject, 'Structures/MiniPod'))
+            num6 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
+        num7 = 0
+        _cooperative_yield_11 = 0
+        while num7 < num:
+            _cooperative_yield_11 += 1
+            if _cooperative_yield_11 % 128 == 0:
+                await _yield_control(None)
+            vector10 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D10 = Physics2D.Raycast(vector10, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D10:
+                vector10 = raycastHit2D10.point
+            pos14 = WorldToBlockPos(vector10)
+            GenerateObjectAtPos(pos14, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.94, True)
+            num7 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
+        num8 = 0
+        _cooperative_yield_12 = 0
+        while num8 < num:
+            _cooperative_yield_12 += 1
+            if _cooperative_yield_12 % 128 == 0:
+                await _yield_control(None)
+            vector11 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D11 = Physics2D.Raycast(vector11, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D11:
+                vector11 = raycastHit2D11.point
+            pos15 = WorldToBlockPos(vector11)
+            GenerateObjectAtPos(pos15, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.94, True)
+            num8 += 1
         GenerateLifePods(xs_range_float(0.088, 0.1))
     elif biomeDepth == 4:
         GenerateDropCapsules(xs_range_float(0.12, 0.13))
@@ -1232,25 +1472,116 @@ async def WorldGenerateStructures():
         await _yield_control(None)
         num9 = chunkWidth * chunkHeight * xs_range_float(0.9, 1.1)
         num10 = 0
+        _cooperative_yield_13 = 0
         while num10 < num9:
+            _cooperative_yield_13 += 1
+            if _cooperative_yield_13 % 128 == 0:
+                await _yield_control(None)
             raycastHit2D12 = Physics2D.Raycast(Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight)), Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
             if raycastHit2D12:
                 GenerateTree(WorldToBlockPos(raycastHit2D12.point))
             num10 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.06, 0.08) * totalLootRarity
-        try_generate_specific(num, 'Structures/CratePod', 0.82, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
-        try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num11 = 0
+        _cooperative_yield_14 = 0
+        while num11 < num:
+            _cooperative_yield_14 += 1
+            if _cooperative_yield_14 % 128 == 0:
+                await _yield_control(None)
+            vector12 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D13 = Physics2D.Raycast(vector12, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D13:
+                vector12 = raycastHit2D13.point
+            pos16 = WorldToBlockPos(vector12)
+            GenerateBlockCircle(vector12, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector12, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos16, Resources.Load(GameObject, 'Structures/CratePod').GetComponent(Tilemap), 0.82, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos16), Resources.Load(GameObject, 'Structures/CratePod'))
+            num11 += 1
+        num12 = 0
+        _cooperative_yield_15 = 0
+        while num12 < num:
+            _cooperative_yield_15 += 1
+            if _cooperative_yield_15 % 128 == 0:
+                await _yield_control(None)
+            vector13 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D14 = Physics2D.Raycast(vector13, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D14:
+                vector13 = raycastHit2D14.point
+            pos17 = WorldToBlockPos(vector13)
+            GenerateBlockCircle(vector13, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector13, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos17, Resources.Load(GameObject, 'Structures/MiniPod').GetComponent(Tilemap), 0.88, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos17), Resources.Load(GameObject, 'Structures/MiniPod'))
+            num12 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodCross', 0.95, True, ground=True, entity=False)
+        num13 = 0
+        _cooperative_yield_16 = 0
+        while num13 < num:
+            _cooperative_yield_16 += 1
+            if _cooperative_yield_16 % 128 == 0:
+                await _yield_control(None)
+            vector14 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D15 = Physics2D.Raycast(vector14, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D15:
+                vector14 = raycastHit2D15.point
+            pos18 = WorldToBlockPos(vector14)
+            GenerateObjectAtPos(pos18, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.95, True)
+            num13 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.95, True, ground=True, entity=False)
+        num14 = 0
+        _cooperative_yield_17 = 0
+        while num14 < num:
+            _cooperative_yield_17 += 1
+            if _cooperative_yield_17 % 128 == 0:
+                await _yield_control(None)
+            vector15 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D16 = Physics2D.Raycast(vector15, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D16:
+                vector15 = raycastHit2D16.point
+            pos19 = WorldToBlockPos(vector15)
+            GenerateObjectAtPos(pos19, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.95, True)
+            num14 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.04, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/BrickLoot', 0.925, True, ground=True, entity=True)
+        num15 = 0
+        _cooperative_yield_18 = 0
+        while num15 < num:
+            _cooperative_yield_18 += 1
+            if _cooperative_yield_18 % 128 == 0:
+                await _yield_control(None)
+            vector16 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D17 = Physics2D.Raycast(vector16, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D17:
+                vector16 = raycastHit2D17.point
+            pos20 = WorldToBlockPos(vector16)
+            GenerateObjectAtPos(pos20, Resources.Load(GameObject, 'Structures/BrickLoot').GetComponent(Tilemap), 0.925, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos20), Resources.Load(GameObject, 'Structures/BrickLoot'))
+            num15 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.04) * totalLootRarity
-        try_generate_specific(num, 'BioContainer', 0.975, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
+        num16 = 0
+        _cooperative_yield_19 = 0
+        while num16 < num:
+            _cooperative_yield_19 += 1
+            if _cooperative_yield_19 % 128 == 0:
+                await _yield_control(None)
+            vector17 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D18 = Physics2D.Raycast(vector17, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D18:
+                vector17 = raycastHit2D18.point
+            pos21 = WorldToBlockPos(vector17)
+            GenerateBlockCircle(vector17, 16, 3, 0.8, 0.0, True)
+            GenerateBlockCircle(vector17, 20, 4, 0.3, 0.0, True)
+            GenerateBlockCircle(vector17, 16, 0, 0.15, 0.0, True)
+            GenerateObjectAtPos(pos21, Resources.Load(GameObject, 'BioContainer').transform.GetChild(0).GetComponent(Tilemap), 0.975, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos21), Resources.Load(GameObject, 'BioContainer'))
+            num16 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.35, 0.5)
         num17 = 0
+        _cooperative_yield_20 = 0
         while num17 < num:
+            _cooperative_yield_20 += 1
+            if _cooperative_yield_20 % 128 == 0:
+                await _yield_control(None)
             vector2Int = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num18 = xs_range_int(1, 5)
             num19 = 0
@@ -1264,7 +1595,11 @@ async def WorldGenerateStructures():
             num17 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.35, 0.5)
         num21 = 0
+        _cooperative_yield_21 = 0
         while num21 < num:
+            _cooperative_yield_21 += 1
+            if _cooperative_yield_21 % 128 == 0:
+                await _yield_control(None)
             vector2Int2 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num22 = xs_range_int(1, 5)
             num23 = 0
@@ -1282,19 +1617,91 @@ async def WorldGenerateStructures():
         GenerateCollapsedPods(xs_range_float(0.055, 0.066))
         await _yield_control(None)
         num = chunkWidth * chunkHeight * xs_range_float(0.06, 0.08) * totalLootRarity
-        try_generate_specific(num, 'Structures/CratePod', 0.82, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
-        try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num25 = 0
+        _cooperative_yield_22 = 0
+        while num25 < num:
+            _cooperative_yield_22 += 1
+            if _cooperative_yield_22 % 128 == 0:
+                await _yield_control(None)
+            vector18 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D19 = Physics2D.Raycast(vector18, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D19:
+                vector18 = raycastHit2D19.point
+            pos22 = WorldToBlockPos(vector18)
+            GenerateBlockCircle(vector18, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector18, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos22, Resources.Load(GameObject, 'Structures/CratePod').GetComponent(Tilemap), 0.82, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos22), Resources.Load(GameObject, 'Structures/CratePod'))
+            num25 += 1
+        num26 = 0
+        _cooperative_yield_23 = 0
+        while num26 < num:
+            _cooperative_yield_23 += 1
+            if _cooperative_yield_23 % 128 == 0:
+                await _yield_control(None)
+            vector19 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D20 = Physics2D.Raycast(vector19, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D20:
+                vector19 = raycastHit2D20.point
+            pos23 = WorldToBlockPos(vector19)
+            GenerateBlockCircle(vector19, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector19, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos23, Resources.Load(GameObject, 'Structures/MiniPod').GetComponent(Tilemap), 0.88, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos23), Resources.Load(GameObject, 'Structures/MiniPod'))
+            num26 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.045, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelThing', 0.9, True, ground=True, entity=False, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num27 = 0
+        _cooperative_yield_24 = 0
+        while num27 < num:
+            _cooperative_yield_24 += 1
+            if _cooperative_yield_24 % 128 == 0:
+                await _yield_control(None)
+            vector20 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D21 = Physics2D.Raycast(vector20, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D21:
+                vector20 = raycastHit2D21.point
+            pos24 = WorldToBlockPos(vector20)
+            GenerateBlockCircle(vector20, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector20, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos24, Resources.Load(GameObject, 'Structures/SteelThing').GetComponent(Tilemap), 0.9, True)
+            num27 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
+        num28 = 0
+        _cooperative_yield_25 = 0
+        while num28 < num:
+            _cooperative_yield_25 += 1
+            if _cooperative_yield_25 % 128 == 0:
+                await _yield_control(None)
+            vector21 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D22 = Physics2D.Raycast(vector21, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D22:
+                vector21 = raycastHit2D22.point
+            pos25 = WorldToBlockPos(vector21)
+            GenerateObjectAtPos(pos25, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.94, True)
+            num28 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
+        num29 = 0
+        _cooperative_yield_26 = 0
+        while num29 < num:
+            _cooperative_yield_26 += 1
+            if _cooperative_yield_26 % 128 == 0:
+                await _yield_control(None)
+            vector22 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D23 = Physics2D.Raycast(vector22, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D23:
+                vector22 = raycastHit2D23.point
+            pos26 = WorldToBlockPos(vector22)
+            GenerateObjectAtPos(pos26, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.94, True)
+            num29 += 1
         GenerateLifePods(xs_range_float(0.088, 0.1))
     elif biomeDepth == 6:
         num = chunkWidth * chunkHeight * xs_range_float(0.9, 1.1)
         num30 = 0
+        _cooperative_yield_27 = 0
         while num30 < num:
+            _cooperative_yield_27 += 1
+            if _cooperative_yield_27 % 128 == 0:
+                await _yield_control(None)
             raycastHit2D24 = Physics2D.Raycast(Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), xs_range_ambig(0 - int(halfHeight), halfHeight)), Vector2.down, CHUNKSIZE, LayerMask.GetMask('Ground'))
             if raycastHit2D24:
                 GenerateBigMushroom(WorldToBlockPos(raycastHit2D24.point))
@@ -1303,14 +1710,79 @@ async def WorldGenerateStructures():
         GenerateCollapsedPods(xs_range_float(0.055, 0.066))
         await _yield_control(None)
         num = chunkWidth * chunkHeight * xs_range_float(0.05, 0.07) * totalLootRarity
-        try_generate_specific(num, 'BioContainer', 1.0, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
+        num31 = 0
+        _cooperative_yield_28 = 0
+        while num31 < num:
+            _cooperative_yield_28 += 1
+            if _cooperative_yield_28 % 128 == 0:
+                await _yield_control(None)
+            vector23 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D25 = Physics2D.Raycast(vector23, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D25:
+                vector23 = raycastHit2D25.point
+            pos27 = WorldToBlockPos(vector23)
+            GenerateBlockCircle(vector23, 16, 3, 0.8, 0.0, True)
+            GenerateBlockCircle(vector23, 20, 4, 0.3, 0.0, True)
+            GenerateBlockCircle(vector23, 16, 0, 0.15, 0.0, True)
+            GenerateObjectAtPos(pos27, Resources.Load(GameObject, 'BioContainer').transform.GetChild(0).GetComponent(Tilemap), 1.0, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos27), Resources.Load(GameObject, 'BioContainer'))
+            num31 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.09, 0.12) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelBridge', 0.85, True, ground=False, entity=True)
-        try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num32 = 0
+        _cooperative_yield_29 = 0
+        while num32 < num:
+            _cooperative_yield_29 += 1
+            if _cooperative_yield_29 % 128 == 0:
+                await _yield_control(None)
+            pos28 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos29 = WorldToBlockPos(pos28)
+            GenerateObjectAtPos(pos29, Resources.Load(GameObject, 'Structures/SteelBridge').GetComponent(Tilemap), 0.85, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos29), Resources.Load(GameObject, 'Structures/SteelBridge'))
+            num32 += 1
+        num33 = 0
+        _cooperative_yield_30 = 0
+        while num33 < num:
+            _cooperative_yield_30 += 1
+            if _cooperative_yield_30 % 128 == 0:
+                await _yield_control(None)
+            vector24 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D26 = Physics2D.Raycast(vector24, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D26:
+                vector24 = raycastHit2D26.point
+            pos30 = WorldToBlockPos(vector24)
+            GenerateBlockCircle(vector24, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector24, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos30, Resources.Load(GameObject, 'Structures/MiniPod').GetComponent(Tilemap), 0.88, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos30), Resources.Load(GameObject, 'Structures/MiniPod'))
+            num33 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
+        num34 = 0
+        _cooperative_yield_31 = 0
+        while num34 < num:
+            _cooperative_yield_31 += 1
+            if _cooperative_yield_31 % 128 == 0:
+                await _yield_control(None)
+            vector25 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D27 = Physics2D.Raycast(vector25, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D27:
+                vector25 = raycastHit2D27.point
+            pos31 = WorldToBlockPos(vector25)
+            GenerateObjectAtPos(pos31, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.94, True)
+            num34 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
+        num35 = 0
+        _cooperative_yield_32 = 0
+        while num35 < num:
+            _cooperative_yield_32 += 1
+            if _cooperative_yield_32 % 128 == 0:
+                await _yield_control(None)
+            vector26 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D28 = Physics2D.Raycast(vector26, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D28:
+                vector26 = raycastHit2D28.point
+            pos32 = WorldToBlockPos(vector26)
+            GenerateObjectAtPos(pos32, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.94, True)
+            num35 += 1
         GenerateLifePods(xs_range_float(0.088, 0.1))
     elif biomeDepth == 7:
         GenerateDropCapsules(xs_range_float(0.12, 0.13))
@@ -1318,36 +1790,210 @@ async def WorldGenerateStructures():
         GenerateLifePods(xs_range_float(0.088, 0.1))
         await _yield_control(None)
         num = chunkWidth * chunkHeight * xs_range_float(0.06, 0.08) * totalLootRarity
-        try_generate_specific(num, 'Structures/CratePod', 0.82, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
-        try_generate_specific(num, 'Structures/MiniPod', 0.88, True, ground=True, entity=True, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num36 = 0
+        _cooperative_yield_33 = 0
+        while num36 < num:
+            _cooperative_yield_33 += 1
+            if _cooperative_yield_33 % 128 == 0:
+                await _yield_control(None)
+            vector27 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D29 = Physics2D.Raycast(vector27, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D29:
+                vector27 = raycastHit2D29.point
+            pos33 = WorldToBlockPos(vector27)
+            GenerateBlockCircle(vector27, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector27, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos33, Resources.Load(GameObject, 'Structures/CratePod').GetComponent(Tilemap), 0.82, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos33), Resources.Load(GameObject, 'Structures/CratePod'))
+            num36 += 1
+        num37 = 0
+        _cooperative_yield_34 = 0
+        while num37 < num:
+            _cooperative_yield_34 += 1
+            if _cooperative_yield_34 % 128 == 0:
+                await _yield_control(None)
+            vector28 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D30 = Physics2D.Raycast(vector28, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D30:
+                vector28 = raycastHit2D30.point
+            pos34 = WorldToBlockPos(vector28)
+            GenerateBlockCircle(vector28, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector28, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos34, Resources.Load(GameObject, 'Structures/MiniPod').GetComponent(Tilemap), 0.88, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos34), Resources.Load(GameObject, 'Structures/MiniPod'))
+            num37 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.045, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelThing', 0.9, True, ground=True, entity=False, circles=[(16, 3, 0.5, 0.0, True), (20, 4, 0.2, 0.0, True)])
+        num38 = 0
+        _cooperative_yield_35 = 0
+        while num38 < num:
+            _cooperative_yield_35 += 1
+            if _cooperative_yield_35 % 128 == 0:
+                await _yield_control(None)
+            vector29 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D31 = Physics2D.Raycast(vector29, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D31:
+                vector29 = raycastHit2D31.point
+            pos35 = WorldToBlockPos(vector29)
+            GenerateBlockCircle(vector29, 16, 3, 0.5, 0.0, True)
+            GenerateBlockCircle(vector29, 20, 4, 0.2, 0.0, True)
+            GenerateObjectAtPos(pos35, Resources.Load(GameObject, 'Structures/SteelThing').GetComponent(Tilemap), 0.9, True)
+            num38 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
+        num39 = 0
+        _cooperative_yield_36 = 0
+        while num39 < num:
+            _cooperative_yield_36 += 1
+            if _cooperative_yield_36 % 128 == 0:
+                await _yield_control(None)
+            vector30 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D32 = Physics2D.Raycast(vector30, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D32:
+                vector30 = raycastHit2D32.point
+            pos36 = WorldToBlockPos(vector30)
+            GenerateObjectAtPos(pos36, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.94, True)
+            num39 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.03, 0.05) * totalLootRarity
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
+        num40 = 0
+        _cooperative_yield_37 = 0
+        while num40 < num:
+            _cooperative_yield_37 += 1
+            if _cooperative_yield_37 % 128 == 0:
+                await _yield_control(None)
+            vector31 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D33 = Physics2D.Raycast(vector31, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D33:
+                vector31 = raycastHit2D33.point
+            pos37 = WorldToBlockPos(vector31)
+            GenerateObjectAtPos(pos37, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.94, True)
+            num40 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.05, 0.07) * totalLootRarity
-        try_generate_specific(num, 'BioContainer', 1.0, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
+        num41 = 0
+        _cooperative_yield_38 = 0
+        while num41 < num:
+            _cooperative_yield_38 += 1
+            if _cooperative_yield_38 % 128 == 0:
+                await _yield_control(None)
+            vector32 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D34 = Physics2D.Raycast(vector32, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D34:
+                vector32 = raycastHit2D34.point
+            pos38 = WorldToBlockPos(vector32)
+            GenerateBlockCircle(vector32, 16, 3, 0.8, 0.0, True)
+            GenerateBlockCircle(vector32, 20, 4, 0.3, 0.0, True)
+            GenerateBlockCircle(vector32, 16, 0, 0.15, 0.0, True)
+            GenerateObjectAtPos(pos38, Resources.Load(GameObject, 'BioContainer').transform.GetChild(0).GetComponent(Tilemap), 1.0, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos38), Resources.Load(GameObject, 'BioContainer'))
+            num41 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.09, 0.12) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelBridge', 0.85, True, ground=False, entity=True)
+        num42 = 0
+        _cooperative_yield_39 = 0
+        while num42 < num:
+            _cooperative_yield_39 += 1
+            if _cooperative_yield_39 % 128 == 0:
+                await _yield_control(None)
+            pos39 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos40 = WorldToBlockPos(pos39)
+            GenerateObjectAtPos(pos40, Resources.Load(GameObject, 'Structures/SteelBridge').GetComponent(Tilemap), 0.85, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos40), Resources.Load(GameObject, 'Structures/SteelBridge'))
+            num42 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.07, 0.1)
-        try_generate_specific(num, 'Structures/LongCorridor', 0.95, True, ground=False, entity=True)
+        num43 = 0
+        _cooperative_yield_40 = 0
+        while num43 < num:
+            _cooperative_yield_40 += 1
+            if _cooperative_yield_40 % 128 == 0:
+                await _yield_control(None)
+            pos41 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos42 = WorldToBlockPos(pos41)
+            GenerateObjectAtPos(pos42, Resources.Load(GameObject, 'Structures/LongCorridor').GetComponent(Tilemap), 0.95, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos42), Resources.Load(GameObject, 'Structures/LongCorridor'))
+            num43 += 1
         GenerateObjectAtPos(Vector2Int(int(halfWidth), int(height - 30)), Resources.Load(GameObject, 'Structures/CrystalSpawnPlatform').GetComponent(Tilemap), 1.0, True)
         GenerateEntityAtPos(BlockToWorldPos(Vector2Int(int(halfWidth), int(height - 30))), Resources.Load(GameObject, 'Structures/CrystalSpawnPlatform'))
     elif biomeDepth == 8:
         GenerateDropCapsules(xs_range_float(0.12, 0.13))
         num = chunkWidth * chunkHeight * xs_range_float(0.07, 0.08)
-        try_generate_specific(num, 'Structures/WoodCross', 0.94, True, ground=True, entity=False)
+        num44 = 0
+        _cooperative_yield_41 = 0
+        while num44 < num:
+            _cooperative_yield_41 += 1
+            if _cooperative_yield_41 % 128 == 0:
+                await _yield_control(None)
+            vector33 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D35 = Physics2D.Raycast(vector33, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D35:
+                vector33 = raycastHit2D35.point
+            pos43 = WorldToBlockPos(vector33)
+            GenerateObjectAtPos(pos43, Resources.Load(GameObject, 'Structures/WoodCross').GetComponent(Tilemap), 0.94, True)
+            num44 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.07, 0.08)
-        try_generate_specific(num, 'Structures/WoodHorizontal', 0.94, True, ground=True, entity=False)
+        num45 = 0
+        _cooperative_yield_42 = 0
+        while num45 < num:
+            _cooperative_yield_42 += 1
+            if _cooperative_yield_42 % 128 == 0:
+                await _yield_control(None)
+            vector34 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D36 = Physics2D.Raycast(vector34, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D36:
+                vector34 = raycastHit2D36.point
+            pos44 = WorldToBlockPos(vector34)
+            GenerateObjectAtPos(pos44, Resources.Load(GameObject, 'Structures/WoodHorizontal').GetComponent(Tilemap), 0.94, True)
+            num45 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.09, 0.12) * totalLootRarity
-        try_generate_specific(num, 'Structures/SteelBridge', 0.85, True, ground=False, entity=True)
+        num46 = 0
+        _cooperative_yield_43 = 0
+        while num46 < num:
+            _cooperative_yield_43 += 1
+            if _cooperative_yield_43 % 128 == 0:
+                await _yield_control(None)
+            pos45 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos46 = WorldToBlockPos(pos45)
+            GenerateObjectAtPos(pos46, Resources.Load(GameObject, 'Structures/SteelBridge').GetComponent(Tilemap), 0.85, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos46), Resources.Load(GameObject, 'Structures/SteelBridge'))
+            num46 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.07, 0.1)
-        try_generate_specific(num, 'Structures/LongCorridor', 0.95, True, ground=False, entity=True)
+        num47 = 0
+        _cooperative_yield_44 = 0
+        while num47 < num:
+            _cooperative_yield_44 += 1
+            if _cooperative_yield_44 % 128 == 0:
+                await _yield_control(None)
+            pos47 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos48 = WorldToBlockPos(pos47)
+            GenerateObjectAtPos(pos48, Resources.Load(GameObject, 'Structures/LongCorridor').GetComponent(Tilemap), 0.95, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos48), Resources.Load(GameObject, 'Structures/LongCorridor'))
+            num47 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.2, 0.25)
-        try_generate_specific(num, 'Structures/RestSpot', 0.95, True, ground=False, entity=True)
+        num48 = 0
+        _cooperative_yield_45 = 0
+        while num48 < num:
+            _cooperative_yield_45 += 1
+            if _cooperative_yield_45 % 128 == 0:
+                await _yield_control(None)
+            pos49 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            pos50 = WorldToBlockPos(pos49)
+            GenerateObjectAtPos(pos50, Resources.Load(GameObject, 'Structures/RestSpot').GetComponent(Tilemap), 0.95, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos50), Resources.Load(GameObject, 'Structures/RestSpot'))
+            num48 += 1
         num = chunkWidth * chunkHeight * xs_range_float(0.05, 0.07) * totalLootRarity
-        try_generate_specific(num, 'BioContainer', 1.0, True, ground=True, entity=True, child_index=0, circles=[(16, 3, 0.8, 0.0, True), (20, 4, 0.3, 0.0, True), (16, 0, 0.15, 0.0, True)])
+        num49 = 0
+        _cooperative_yield_46 = 0
+        while num49 < num:
+            _cooperative_yield_46 += 1
+            if _cooperative_yield_46 % 128 == 0:
+                await _yield_control(None)
+            vector35 = Vector2(xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32), xs_range_ambig(0 - int(halfWidth) + 32, halfWidth - 32))
+            raycastHit2D37 = Physics2D.Raycast(vector35, Vector2.down, 400.0, LayerMask.GetMask('Ground'))
+            if raycastHit2D37:
+                vector35 = raycastHit2D37.point
+            pos51 = WorldToBlockPos(vector35)
+            GenerateBlockCircle(vector35, 16, 3, 0.8, 0.0, True)
+            GenerateBlockCircle(vector35, 20, 4, 0.3, 0.0, True)
+            GenerateBlockCircle(vector35, 16, 0, 0.15, 0.0, True)
+            GenerateObjectAtPos(pos51, Resources.Load(GameObject, 'BioContainer').transform.GetChild(0).GetComponent(Tilemap), 1.0, True)
+            GenerateEntityAtPos(BlockToWorldPos(pos51), Resources.Load(GameObject, 'BioContainer'))
+            num49 += 1
         GenerateCollapsedPods(xs_range_float(0.07, 0.08))
     elif biomeDepth == 9:
         pos52 = Vector2(xs_range_float(-128.0, 128.0), xs_range_float(0.0, -100.0))
@@ -1364,7 +2010,11 @@ async def WorldGenerateTerrain():
         GenerateEntityAtPos(Vector2.one * 0.5, Resources.Load(GameObject, 'Special/TutorialStructure'))
     elif biomeOverride == float("nan"):
         i = 0
+        _cooperative_yield_0 = 0
         while i < width:
+            _cooperative_yield_0 += 1
+            if _cooperative_yield_0 % 128 == 0:
+                await _yield_control(None)
             j = 0
             while j < height:
                 if j < halfHeight:
@@ -1384,8 +2034,12 @@ async def WorldGenerateTerrain():
         biomeMap_seed = xs_range_int(0, 2147483647)
         biomeMap = pyglslfnl.noise(width, height, biomeMap_seed, type=pyglslfnl.CELLULAR, freq=0.04, jitter=1.0, fractal=pyglslfnl.RIDGED, lacunarity=1.5)
         i = 0
+        _cooperative_yield_1 = 0
         caveNoise = pyglslfnl.noise(width, height, caveNoise_seed, type=pyglslfnl.CELLULAR, octaves=3, fractal=pyglslfnl.FBM, lacunarity=1.5, freq=0.06 + frequencyMap * 0.01)
         while i < width:
+            _cooperative_yield_1 += 1
+            if _cooperative_yield_1 % 128 == 0:
+                await _yield_control(None)
             k = 0
             while k < height:
                 worldBlocks[i, k] = 1 if caveNoise[i, k] > -0.715 else 0
@@ -1415,7 +2069,11 @@ async def WorldGenerateTerrain():
         if biomeDepth > 0:
             num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.5)
             l = 0
+            _cooperative_yield_2 = 0
             while l < num2:
+                _cooperative_yield_2 += 1
+                if _cooperative_yield_2 % 128 == 0:
+                    await _yield_control(None)
                 vector2Int = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
                 num3 = xs_range_int(6, 64)
                 m = 0
@@ -1429,7 +2087,11 @@ async def WorldGenerateTerrain():
                 l += 1
             num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.5)
             num4 = 0
+            _cooperative_yield_3 = 0
             while num4 < num2:
+                _cooperative_yield_3 += 1
+                if _cooperative_yield_3 % 128 == 0:
+                    await _yield_control(None)
                 vector2Int2 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
                 num5 = xs_range_int(6, 60)
                 num6 = 0
@@ -1444,7 +2106,11 @@ async def WorldGenerateTerrain():
         else:
             num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.4)
             num8 = 0
+            _cooperative_yield_4 = 0
             while num8 < num2:
+                _cooperative_yield_4 += 1
+                if _cooperative_yield_4 % 128 == 0:
+                    await _yield_control(None)
                 vector2Int3 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
                 num9 = xs_range_int(6, 48)
                 num10 = 0
@@ -1458,7 +2124,11 @@ async def WorldGenerateTerrain():
                 num8 += 1
             num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.4)
             num12 = 0
+            _cooperative_yield_5 = 0
             while num12 < num2:
+                _cooperative_yield_5 += 1
+                if _cooperative_yield_5 % 128 == 0:
+                    await _yield_control(None)
                 vector2Int4 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
                 num13 = xs_range_int(6, 48)
                 num14 = 0
@@ -1495,7 +2165,11 @@ async def WorldGenerateTerrain():
         i = 0
         minMarble = 0.45 if biomeDepth == 2 else 1.0
         num16 = 0
+        _cooperative_yield_6 = 0
         while num16 < width:
+            _cooperative_yield_6 += 1
+            if _cooperative_yield_6 % 128 == 0:
+                await _yield_control(None)
             num17 = 0
             while num17 < height:
                 noise2 = biomeMap[num16, num17]
@@ -1529,7 +2203,11 @@ async def WorldGenerateTerrain():
         GenerateOres()
         num2 = chunkWidth * chunkHeight * xs_range_float(0.25, 0.3)
         num19 = 0
+        _cooperative_yield_7 = 0
         while num19 < num2:
+            _cooperative_yield_7 += 1
+            if _cooperative_yield_7 % 128 == 0:
+                await _yield_control(None)
             vector2Int5 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num20 = xs_range_int(6, 48)
             num21 = 0
@@ -1543,7 +2221,11 @@ async def WorldGenerateTerrain():
             num19 += 1
         num2 = chunkWidth * chunkHeight * xs_range_float(0.24, 0.3)
         num23 = 0
+        _cooperative_yield_8 = 0
         while num23 < num2:
+            _cooperative_yield_8 += 1
+            if _cooperative_yield_8 % 128 == 0:
+                await _yield_control(None)
             vector2Int6 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num24 = xs_range_int(6, 48)
             num25 = 0
@@ -1558,7 +2240,11 @@ async def WorldGenerateTerrain():
         if biomeDepth == 3:
             num2 = chunkWidth * chunkHeight * xs_range_float(0.5, 0.6)
             num27 = 0
+            _cooperative_yield_9 = 0
             while num27 < num2:
+                _cooperative_yield_9 += 1
+                if _cooperative_yield_9 % 128 == 0:
+                    await _yield_control(None)
                 vector2Int7 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
                 num28 = xs_range_int(4, 16)
                 num29 = 0
@@ -1579,8 +2265,12 @@ async def WorldGenerateTerrain():
         biomeMap2_seed = xs_range_int(0, 2147483647)
         biomeMap2 = pyglslfnl.noise(width, height, biomeMap2_seed, freq=0.02)
         i = 0
+        _cooperative_yield_10 = 0
         marbleMap = pyglslfnl.noise(width, height, marbleMap_seed, type=pyglslfnl.VALUE, fractal=pyglslfnl.RIDGED, octaves=3, lacunarity=2.29, gain=4.0, weighted=1.2, freq=0.0189 - np.broadcast_to(np.arange(height)[None, :], (width, height)) / height * 0.002)
         while i < width:
+            _cooperative_yield_10 += 1
+            if _cooperative_yield_10 % 128 == 0:
+                await _yield_control(None)
             num31 = 0
             while num31 < height:
                 num32 = marbleMap[i, num31] + xs_range_float(-0.1, 0.1)
@@ -1619,8 +2309,12 @@ async def WorldGenerateTerrain():
         caveNoise = pyglslfnl.noise(width, height, caveNoise_seed, type=pyglslfnl.PERLIN, freq=0.08)
         _ = chunkWidth * chunkHeight * xs_range_float(0.35, 0.5)
         i = 0
+        _cooperative_yield_11 = 0
         biomeMap2 = pyglslfnl.noise(width, height, biomeMap2_seed, fractal=pyglslfnl.FBM, freq=iceGenCurve.Evaluate(np.broadcast_to(np.arange(height)[None, :], (width, height)) / height))
         while i < width:
+            _cooperative_yield_11 += 1
+            if _cooperative_yield_11 % 128 == 0:
+                await _yield_control(None)
             num34 = 0
             while num34 < height:
                 pixelBilinear = iceMap[i, num34]
@@ -1655,7 +2349,11 @@ async def WorldGenerateTerrain():
         marbleMap_seed = xs_range_int(0, 2147483647)
         marbleMap = pyglslfnl.noise(width, height, marbleMap_seed, type=pyglslfnl.CELLULAR, freq=0.045, jitter=1.0, fractal=pyglslfnl.RIDGED, lacunarity=1.5)
         i = 0
+        _cooperative_yield_12 = 0
         while i < width:
+            _cooperative_yield_12 += 1
+            if _cooperative_yield_12 % 128 == 0:
+                await _yield_control(None)
             num35 = 0
             while num35 < height:
                 if caveNoise[i, num35] < -0.4:
@@ -1676,7 +2374,11 @@ async def WorldGenerateTerrain():
         GenerateOres()
         num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.4)
         num37 = 0
+        _cooperative_yield_13 = 0
         while num37 < num2:
+            _cooperative_yield_13 += 1
+            if _cooperative_yield_13 % 128 == 0:
+                await _yield_control(None)
             vector2Int8 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num38 = xs_range_int(6, 48)
             num39 = 0
@@ -1690,7 +2392,11 @@ async def WorldGenerateTerrain():
             num37 += 1
         num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.4)
         num41 = 0
+        _cooperative_yield_14 = 0
         while num41 < num2:
+            _cooperative_yield_14 += 1
+            if _cooperative_yield_14 % 128 == 0:
+                await _yield_control(None)
             vector2Int9 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num42 = xs_range_int(6, 48)
             num43 = 0
@@ -1710,7 +2416,11 @@ async def WorldGenerateTerrain():
         marbleMap_seed = xs_range_int(0, 2147483647)
         marbleMap = pyglslfnl.noise(width, height, marbleMap_seed, type=pyglslfnl.CELLULAR, freq=0.007)
         i = 0
+        _cooperative_yield_15 = 0
         while i < width:
+            _cooperative_yield_15 += 1
+            if _cooperative_yield_15 % 128 == 0:
+                await _yield_control(None)
             num45 = 0
             while num45 < height:
                 noise3 = marbleMap[i, num45]
@@ -1735,7 +2445,11 @@ async def WorldGenerateTerrain():
         crystals = []
         possibleCrystals = ['crystalmini', 'crystalsmall', 'crystalmedium', 'crystalsmall', 'crystalmedium', 'crystalbig', 'crystalsmall', 'crystalmedium', 'crystalbig', 'crystalmedium', 'crystalbig', 'crystalmini', 'crystalsmall', 'crystalmedium', 'crystalbig', 'crystalmassive']
         i = 0
+        _cooperative_yield_16 = 0
         while i < 30:
+            _cooperative_yield_16 += 1
+            if _cooperative_yield_16 % 128 == 0:
+                await _yield_control(None)
             vector = Vector2(xs_value() * width, height)
             normalized = (Vector2.down + Vector2(math.cos(xs_value() * 6.283185307179586) * math.sqrt(xs_value()), math.sin(xs_value() * 6.283185307179586) * math.sqrt(xs_value())) * 0.9).normalized
             num46 = xs_range_float(4.0, 18.0)
@@ -1778,7 +2492,11 @@ async def WorldGenerateTerrain():
         UpdateWorld()
         await _yield_control(WorldGenerateStructures())
         UpdateWorld()
+        _cooperative_yield_17 = 0
         for item in crystals:
+            _cooperative_yield_17 += 1
+            if _cooperative_yield_17 % 128 == 0:
+                await _yield_control(None)
             item.GenerationFinished()
     elif biomeDepth == 8:
         marbleMap_seed = xs_range_int(0, 2147483647)
@@ -1789,7 +2507,11 @@ async def WorldGenerateTerrain():
         caveNoise = pyglslfnl.noise(width, height, caveNoise_seed, type=pyglslfnl.OPENSIMPLEX2, freq=0.03)
         num2 = chunkWidth * chunkHeight * xs_range_float(0.8, 0.9)
         num50 = 0
+        _cooperative_yield_18 = 0
         while num50 < num2:
+            _cooperative_yield_18 += 1
+            if _cooperative_yield_18 % 128 == 0:
+                await _yield_control(None)
             vector2Int10 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num51 = xs_range_int(8, 64)
             num52 = 0
@@ -1806,7 +2528,11 @@ async def WorldGenerateTerrain():
                 num52 += 1
             num50 += 1
         i = 0
+        _cooperative_yield_19 = 0
         while i < width:
+            _cooperative_yield_19 += 1
+            if _cooperative_yield_19 % 128 == 0:
+                await _yield_control(None)
             flag2 = Math.Abs(i - halfWidth) > 3
             num53 = 0
             while num53 < height:
@@ -1833,7 +2559,11 @@ async def WorldGenerateTerrain():
         caveNoise_seed = xs_range_int(0, 2147483647)
         caveNoise = pyglslfnl.noise(width, height, caveNoise_seed, freq=0.012, fractal=pyglslfnl.FBM, octaves=6)
         i = 0
+        _cooperative_yield_20 = 0
         while i < width:
+            _cooperative_yield_20 += 1
+            if _cooperative_yield_20 % 128 == 0:
+                await _yield_control(None)
             num54 = 0
             while num54 < height:
                 num55 = caveNoise[i, num54] + (height - num54) / height * 0.35
@@ -1849,7 +2579,11 @@ async def WorldGenerateTerrain():
             i += 1
         num2 = chunkWidth * chunkHeight * xs_range_float(0.15, 0.15)
         num56 = 0
+        _cooperative_yield_21 = 0
         while num56 < num2:
+            _cooperative_yield_21 += 1
+            if _cooperative_yield_21 % 128 == 0:
+                await _yield_control(None)
             vector2Int11 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num57 = xs_range_int(6, 64)
             num58 = 0
@@ -1863,7 +2597,11 @@ async def WorldGenerateTerrain():
             num56 += 1
         num2 = chunkWidth * chunkHeight * xs_range_float(0.35, 0.35)
         num60 = 0
+        _cooperative_yield_22 = 0
         while num60 < num2:
+            _cooperative_yield_22 += 1
+            if _cooperative_yield_22 % 128 == 0:
+                await _yield_control(None)
             vector2Int12 = Vector2Int(xs_range_int(0, int(width)), xs_range_int(0, int(height)))
             num61 = xs_range_int(6, 60)
             num62 = 0
@@ -1887,7 +2625,11 @@ async def WorldGenerateTerrain():
         toxicNoise_seed = xs_range_int(0, 2147483647)
         toxicNoise = pyglslfnl.noise(width, height, toxicNoise_seed, freq=0.02)
         i = 0
+        _cooperative_yield_23 = 0
         while i < width:
+            _cooperative_yield_23 += 1
+            if _cooperative_yield_23 % 128 == 0:
+                await _yield_control(None)
             num64 = 0
             while num64 < height:
                 noise7 = caveNoise[i, num64]

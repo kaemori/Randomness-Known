@@ -11,7 +11,7 @@ import os
 from importlib.metadata import version as _pkg_version
 
 _CACHE_VERSION = 1
-_PYTHON_CACHE_VERSION = 3
+_PYTHON_CACHE_VERSION = 5
 _hasinit = False
 
 

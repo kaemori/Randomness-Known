@@ -30,6 +30,53 @@ class Transpiler:
     def __init__(self):
         self.types = {}
         self.is_iterator = False
+        self._yield_counter_id = 0
+        self._loop_depth = 0
+
+    def _cooperative_loop(self, loop):
+        if not self.is_iterator or self._loop_depth:
+            return [loop]
+
+        counter_name = f"_cooperative_yield_{self._yield_counter_id}"
+        self._yield_counter_id += 1
+        counter = ast.Name(counter_name, ast.Load())
+        increment = ast.AugAssign(
+            ast.Name(counter_name, ast.Store()), ast.Add(), ast.Constant(1)
+        )
+        yield_every = ast.If(
+            ast.Compare(
+                ast.BinOp(counter, ast.Mod(), ast.Constant(128)),
+                [ast.Eq()],
+                [ast.Constant(0)],
+            ),
+            [
+                ast.Expr(
+                    ast.Await(
+                        ast.Call(
+                            ast.Name("_yield_control", ast.Load()),
+                            [ast.Constant(None)],
+                            [],
+                        )
+                    )
+                )
+            ],
+            [],
+        )
+        loop.body = [increment, yield_every, *loop.body]
+        return [
+            ast.Assign(
+                [ast.Name(counter_name, ast.Store())],
+                ast.Constant(0),
+            ),
+            loop,
+        ]
+
+    def _loop_body(self, node):
+        self._loop_depth += 1
+        try:
+            return self.body(node)
+        finally:
+            self._loop_depth -= 1
 
     def t(self, n):
         return n.text.decode("utf-8")
@@ -414,7 +461,9 @@ class Transpiler:
 
     def s_while_statement(self, n):
         g = n.child_by_field_name
-        return [ast.While(self.expr(g("condition")), self.body(g("body")), [])]
+        return self._cooperative_loop(
+            ast.While(self.expr(g("condition")), self._loop_body(g("body")), [])
+        )
 
     def s_for_statement(self, n):
         g = n.child_by_field_name
@@ -428,10 +477,10 @@ class Transpiler:
         for u in n.children_by_field_name("update"):
             updates += self.s_expression_statement_node(u)
 
-        body = self.body(g("body"))
+        body = self._loop_body(g("body"))
         body = self._insert_before_continue(body, updates)
 
-        out.append(
+        out += self._cooperative_loop(
             ast.While(
                 self.expr(cond) if cond else ast.Constant(True),
                 body + updates,
@@ -446,14 +495,14 @@ class Transpiler:
         ty = g("type")
         if ty is not None:
             self.types[name] = self.t(ty)
-        return [
+        return self._cooperative_loop(
             ast.For(
                 ast.Name(name, ast.Store()),
                 self.expr(g("right")),
-                self.body(g("body")),
+                self._loop_body(g("body")),
                 [],
             )
-        ]
+        )
 
     def _insert_before_continue(self, stmts, updates):
         import copy

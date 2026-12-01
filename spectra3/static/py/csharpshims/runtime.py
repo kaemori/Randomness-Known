@@ -154,6 +154,7 @@ async def generate_layer(
     if isinstance(layer, bool) or not isinstance(layer, int) or not 0 <= layer <= 10:
         raise ValueError(f"Layer must be an integer from 0 to 10, got {layer!r}")
     settings = RunSettings.from_preset_str(runsettings)
+    await _yield_control(None)
     world = WorldState.create(
         biome_depth=layer,
         width=width,
@@ -165,6 +166,7 @@ async def generate_layer(
         force_merc_run=is_merc_run,
         _consolelog=_consolelog,
     )
+    await _yield_control(None)
     env = Environment(world, package, season=season)
     scope = env.as_dict
     scope["iceMap"] = _resize_ice_map(package["iceMap"], width, height)
@@ -265,6 +267,7 @@ async def generate_layer(
         return result
 
     scope["WorldPlacePlayer"] = tracked_place_player
+    await _yield_control(None)
     tree = ast.parse(package["source"])
     tree = _AwaitGenerationCalls().visit(tree)
     tree = ast.fix_missing_locations(tree)
@@ -272,10 +275,14 @@ async def generate_layer(
     env._packaged_world_place_entities = scope["WorldPlaceEntities"]
     scope["WorldPlaceEntities"] = env.WorldPlaceEntities
     await scope["WorldGenerateTerrain"]()
+    await _yield_control(None)
     scope["WorldGenerateWorldBorders"]()
+    await _yield_control(None)
     scope["WorldPlaceChip"]()
+    await _yield_control(None)
     scope["WorldPlacePlayer"]()
     await scope["WorldPlaceEntities"]()
+    await _yield_control(None)
     env.GenerateOres = scope["GenerateOres"]
     await env.FinishWorldGeneration()
     return world
