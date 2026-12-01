@@ -208,7 +208,7 @@ class TerrainRenderer:
         for name in manifest.get("entities", []):
             image_path = image_dir / f"{name}.png"
             if image_path.exists():
-                self.consolelog(image_path.resolve())
+                # self.consolelog(image_path.resolve())
                 images[name.lower()] = pygame.image.load(
                     str(image_path)
                 ).convert_alpha()
@@ -476,6 +476,9 @@ class TerrainRenderer:
             )
             return None
 
+        if asset == "grabberplant" or asset == "grabbershroom":
+            return None
+
         if isinstance(position, dict):
             position = (position.get("x", 0), position.get("y", 0))
         if not position or len(position) < 2:
@@ -498,18 +501,24 @@ class TerrainRenderer:
             rotation = transform.get("rotation", entity.get("rotation_deg", 0.0))
             flipped = transform.get("isFlipped", entity.get("is_flipped", False))
             nbt = entity.get("nbt", {})
+            transform_scale = transform.get("scale")
         else:
             asset = getattr(entity, "assetpath", "")
             position = getattr(entity, "position", ())
             rotation = getattr(entity, "rotation", 0.0)
             flipped = getattr(entity, "is_flipped", False)
             nbt = getattr(entity, "nbt", {})
+            transform_scale = getattr(entity, "scale", None)
         if isinstance(position, dict):
             position = (position.get("x", 0), position.get("y", 0))
         if not position or len(position) < 2:
             return None
         nbt = nbt if isinstance(nbt, dict) else {}
-        entity_scale = nbt.get("scale", (1.0, 1.0, 1.0))
+        entity_scale = (
+            nbt.get("scale", (1.0, 1.0, 1.0))
+            if transform_scale is None
+            else transform_scale
+        )
         if isinstance(entity_scale, dict):
             entity_scale = (
                 entity_scale.get("x", 1.0),
@@ -631,14 +640,20 @@ class TerrainRenderer:
         if self.hovered_entity is None:
             return
         entity = self.hovered_entity
-        nbt_text = json.dumps(entity["nbt"], ensure_ascii=True, separators=(",", ":"))
+
         position = entity["position"]
         scale_x, scale_y = entity["scale"]
         text = (
             f"{entity['name']}  pos=({position[0]:.2f}, {position[1]:.2f})  "
             f"rot={entity['rotation']:.2f}  flipped={entity['flipped']}  "
-            f"scale=({scale_x:.2f}, {scale_y:.2f})  NBT={nbt_text}"
+            f"scale=({scale_x:.2f}, {scale_y:.2f})"
         )
+        if entity["nbt"]:
+            nbt_text = json.dumps(
+                entity["nbt"], ensure_ascii=True, separators=(",", ":")
+            )
+            text += f"   NBT={nbt_text}"
+
         max_width = max(self.screen.get_width() - 28, 1)
         lines = []
         line = ""

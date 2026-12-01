@@ -6,7 +6,8 @@ from cparser.csfunc import (
     getfunc_as_tree,
 )
 from cparser.transpiler import transpile_module, transpile_method
-from cparser.splitter import get_layer, collapse_biome_depth, collapse_kv
+
+# from cparser.splitter import get_layer, collapse_biome_depth, collapse_kv
 from cparser.exitcleaner import clean_exits, dirty_exit
 from cparser.structure_shorthand import structure_shorthand
 
@@ -112,3 +113,8 @@ module_init(use_cache=False, write_cache=True)
 
 # with open(r"wawa.py", "w") as f:
 #     print(worldborders, file=f)
+
+minbarrels = getfunc_as_py("WorldGeneration", "DistributeMiniBarrels", as_func=True)
+
+with open(r"wawa.py", "w") as f:
+    print(minbarrels, file=f)

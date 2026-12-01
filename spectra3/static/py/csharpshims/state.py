@@ -6,9 +6,7 @@ from .unity_random import xs_value
 
 def _serialize_entity_value(value):
     if isinstance(value, dict):
-        return {
-            str(key): _serialize_entity_value(item) for key, item in value.items()
-        }
+        return {str(key): _serialize_entity_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_serialize_entity_value(item) for item in value]
     if hasattr(value, "x") and hasattr(value, "y"):
@@ -27,7 +25,8 @@ class WorldEntity:
     position: tuple[float, float]
     rotation: float = 0.0
     is_flipped: bool = False
-    nbt: dict = field(default_factory=dict)
+    nbt: dict | None = None
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
 
     def __post_init__(self):
         if not isinstance(self.assetpath, str) or not self.assetpath:
@@ -36,15 +35,18 @@ class WorldEntity:
             raise ValueError("entity position must contain two coordinates")
 
     def to_dict(self):
-        return {
+        result = {
             "assetpath": self.assetpath,
             "transform": {
                 "position": [float(self.position[0]), float(self.position[1])],
                 "rotation": float(self.rotation) % 360.0,
                 "isFlipped": bool(self.is_flipped),
+                "scale": [float(value) for value in self.scale],
             },
-            "nbt": _serialize_entity_value(self.nbt),
         }
+        if self.nbt:
+            result["nbt"] = _serialize_entity_value(self.nbt)
+        return result
 
 
 @dataclass(slots=True)

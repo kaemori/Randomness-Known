@@ -1,4 +1,5 @@
 import asyncio
+import json
 import unittest
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ from csharpshims.generation import (
     _ComponentType,
     _Physics2D,
     _PrefabReference,
+    utils_create,
 )
 from csharpshims.unity_random import splitmix64
 from csharpshims.vectors import Vector2
@@ -21,6 +23,7 @@ class _PlacementEnvironment(Environment):
         self.halfWidth = self.halfHeight = 32
         self.chunkWidth = self.chunkHeight = 1
         self.CHUNKSIZE = 64
+        self.biomeDepth = 0
         self.worldBlocks = np.zeros((64, 64), dtype=np.uint16)
         self.worldBlocks[:, 32] = 2
         self.world_entities = []
@@ -112,7 +115,7 @@ class EntityPlacementTests(unittest.TestCase):
         self.assertFalse(physics.OverlapPoint(Vector2(0, 0)))
         self.assertTrue(physics.OverlapPoint(Vector2(1, 0)))
 
-    def test_distribution_is_seeded_and_records_ground_component_state(self):
+    def test_distribution_is_seeded_without_component_nbt(self):
         first_env = _PlacementEnvironment("entities")
         second_env = _PlacementEnvironment("entities")
         prefab = _PrefabReference("plant", env=first_env)
@@ -136,13 +139,61 @@ class EntityPlacementTests(unittest.TestCase):
         self.assertTrue(first)
         self.assertEqual(first, second)
         for entity in first:
-            component = entity["nbt"]["components"]["BuildingEntity"]
-            self.assertTrue(component["requireGround"])
-            self.assertEqual(len(component["blockPlacedOn"]), 2)
-            self.assertTrue(entity["nbt"]["chunkUpdatedListeners"])
-            self.assertEqual(len(entity["nbt"]["scale"]), 3)
+            self.assertNotIn("nbt", entity)
+            self.assertEqual(len(entity["transform"]["scale"]), 3)
 
-    def test_building_entities_are_lowered_by_one_tile(self):
+    def test_crystal_nbt_is_kept_only_at_biome_depth_seven(self):
+        retained_env = _PlacementEnvironment("crystal-nbt")
+        retained_env.biomeDepth = 7
+        retained_env.worldBlocks[32, 30] = 2
+        crystal = utils_create(
+            retained_env, "crystalsmall", Vector2.zero
+        )
+        crystal.GenerationFinished()
+        retained_entity = retained_env.world_entities[0].to_dict()
+
+        discarded_env = _PlacementEnvironment("crystal-nbt")
+        discarded_env.biomeDepth = 6
+        discarded_env.worldBlocks[32, 30] = 2
+        crystal = utils_create(
+            discarded_env, "crystalsmall", Vector2.zero
+        )
+        crystal.GenerationFinished()
+        discarded_entity = discarded_env.world_entities[0].to_dict()
+
+        self.assertIn("nbt", retained_entity)
+        self.assertEqual(
+            set(retained_entity["nbt"]),
+            {"scale", "color", "lightIntensity", "effects"},
+        )
+        self.assertNotIn("nbt", discarded_entity)
+        json.dumps(retained_entity)
+        json.dumps(discarded_entity)
+
+    def test_utils_create_accepts_custom_nbt(self):
+        env = _PlacementEnvironment("custom-nbt")
+        nbt = {"custom": {"value": 3}}
+
+        utils_create(env, "customasset", Vector2.zero, nbt=nbt)
+
+        entity = env.world_entities[0]
+        self.assertEqual(entity.nbt, nbt)
+        self.assertIsNot(entity.nbt, nbt)
+        self.assertEqual(entity.to_dict()["nbt"], nbt)
+
+    def test_direct_stalactites_are_offset_down_and_left(self):
+        env = _PlacementEnvironment("stalactite-offset")
+
+        for assetpath in ("stalactite", "icestalactite"):
+            instance = utils_create(env, assetpath, Vector2(5.0, 7.0))
+            self.assertEqual(instance.transform.position.x, 4.0)
+            self.assertEqual(instance.transform.position.y, 6.0)
+
+        other = utils_create(env, "stalagmite", Vector2(5.0, 7.0))
+        self.assertEqual(other.transform.position.x, 5.0)
+        self.assertEqual(other.transform.position.y, 7.0)
+
+    def test_building_entities_are_offset_down_and_left(self):
         building_env = _PlacementEnvironment("building-offset")
         plain_env = _PlacementEnvironment("building-offset")
         plain_env._package["structures"]["plant"] = {}
@@ -160,7 +211,7 @@ class EntityPlacementTests(unittest.TestCase):
         self.assertEqual(len(building_positions), len(plain_positions))
         self.assertTrue(building_positions)
         for building, plain in zip(building_positions, plain_positions):
-            self.assertAlmostEqual(building[0], plain[0])
+            self.assertAlmostEqual(building[0], plain[0] - 1.0)
             self.assertAlmostEqual(building[1], plain[1] - 1.0)
 
     def test_distribution_rejects_failed_placement_delegate(self):

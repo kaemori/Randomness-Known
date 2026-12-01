@@ -52,6 +52,83 @@ _CHIP_BY_DEPTH = {
     6: "aichip",
     8: "kineticchip",
 }
+_LIQUID_REGISTRY = [
+    "water",
+    "carbonatedwater",
+    "lrdserum",
+    "morphine",
+    "biochem",
+    "opium",
+    "painkillers",
+    "heroin",
+    "naloxone",
+    "naltrexone",
+    "ceftriaxone",
+    "fentanyl",
+    "ketchup",
+    "milk",
+    "chloroform",
+    "highgradestimulant",
+    "midgradestimulant",
+    "lowgradestimulant",
+    "applejuice",
+    "orangejuice",
+    "lemonade",
+    "urine",
+    "icetea",
+    "soup",
+    "chocolatemilk",
+    "cereal",
+    "coffee",
+    "energydrink",
+    "sportsdrink",
+    "oliveoil",
+    "hotsauce",
+    "icecream",
+    "yogurt",
+    "mold",
+    "powderedmilk",
+    "radwater",
+    "mercury",
+    "soda",
+    "alcohol",
+    "bleach",
+    "reliefcream",
+    "localanesthetic",
+    "woundglue",
+    "braingrow",
+    "mindwipe",
+    "antidepressants",
+    "antibiotics",
+    "antivenom",
+    "antiserum",
+    "keratinbooster",
+    "antirad",
+    "sleepingpills",
+    "procoagulant",
+    "epinephrine",
+    "oxyline",
+    "sodiumnitroprusside",
+    "vasopressin",
+    "amiodarone",
+    "streptokinase",
+    "saline",
+    "ringersolution",
+    "blood",
+    "redblood",
+    "alienblood",
+    "disinfectant",
+    "groundwater",
+    "lumalgae",
+    "redsludge",
+    "oil",
+    "sap",
+    "dirtywater",
+    "fat",
+    "soap",
+    "producejuice",
+    "refinedjuice",
+]
 
 
 def _position(value):
@@ -74,23 +151,36 @@ def _rotation(value):
     return 0.0
 
 
-def utils_create(env, assetpath, position_or_transform, rotation=0.0, *_args, **_kwargs):
+def utils_create(
+    env, assetpath, position_or_transform, rotation=0.0, *_args, nbt=None, **_kwargs
+):
     if not isinstance(assetpath, str) or not assetpath:
         raise ValueError("entity asset path must be a non-empty string")
+    if nbt is not None:
+        if not isinstance(nbt, dict):
+            raise TypeError("entity nbt must be a dictionary or None")
+        nbt = dict(nbt)
     position = _position(position_or_transform)
+    if assetpath.rsplit("/", 1)[-1].lower() in {"stalactite", "icestalactite"}:
+        position = (position[0] - 1.0, position[1] - 1.0)
     flipped = False
     scale = getattr(position_or_transform, "scale", None)
+    entity_scale = Vector3(
+        getattr(scale, "x", 1.0),
+        getattr(scale, "y", 1.0),
+        getattr(scale, "z", 1.0),
+    )
     if scale is not None:
         flipped = getattr(scale, "x", 1) < 0
-    entity = _spawn_entity(env, assetpath, position, _rotation(rotation), flipped)
+    entity = _spawn_entity(
+        env, assetpath, position, _rotation(rotation), flipped, entity_scale
+    )
     if entity is None:
         return Plaything()
+    if nbt is not None:
+        entity.nbt = nbt
     if _is_crystal(assetpath):
         return _CrystalSpawnHandle(env, entity)
-    entity.nbt.setdefault(
-        "scale",
-        [-1.0 if flipped else 1.0, 1.0, 1.0],
-    )
     return _EntityInstance(env, entity, _PrefabReference(assetpath, env=env))
 
 
@@ -112,14 +202,25 @@ def _spawn_entity(
     position,
     rotation=0.0,
     flipped=False,
-    scale=Vector2.zero,
+    scale=Vector3.one,
     _ladder_length=None,
 ):
     if not isinstance(assetpath, str) or not assetpath:
         raise ValueError("entity asset path must be a non-empty string")
     if not _in_entity_bounds(env, position):
         return None
-    entity = WorldEntity(assetpath, position, rotation, flipped)
+    store_nbt = getattr(env, "biomeDepth", None) == 7 and _is_crystal(assetpath)
+    entity_scale = _component_value(scale)
+    if len(entity_scale) == 2:
+        entity_scale.append(1.0)
+    entity = WorldEntity(
+        assetpath,
+        position,
+        rotation,
+        flipped,
+        nbt={} if store_nbt else None,
+        scale=tuple(entity_scale),
+    )
     env.world_entities.append(entity)
     return entity
 
@@ -140,7 +241,9 @@ def _instantiate_entity(env, prefab, position, rotation=0.0):
     )
     if entity is None:
         return Plaything()
-    entity.nbt["scale"] = _component_value(scale)
+    entity.scale = tuple(_component_value(scale))
+    if entity.nbt is not None:
+        entity.nbt["scale"] = _component_value(scale)
     return _EntityInstance(env, entity, prefab)
 
 
@@ -217,14 +320,16 @@ class _CrystalSpawnHandle:
             self._entity.position[0] + up_x * spawn_offset,
             self._entity.position[1] + up_y * spawn_offset,
         )
-        self._entity.nbt.update(
-            {
-                "scale": [-1.0 if flipped else 1.0, 1.0, 1.0],
-                "color": color,
-                "lightIntensity": light_intensity,
-                "effects": _roll_crystal_effects(self._env),
-            }
-        )
+        effects = _roll_crystal_effects(self._env)
+        if self._entity.nbt is not None:
+            self._entity.nbt.update(
+                {
+                    "scale": [-1.0 if flipped else 1.0, 1.0, 1.0],
+                    "color": color,
+                    "lightIntensity": light_intensity,
+                    "effects": effects,
+                }
+            )
 
 
 def _raycast_down(env, origin, distance):
@@ -479,11 +584,7 @@ class _PrefabReference:
             if selected:
                 return selected[0]
         return next(
-            (
-                entity
-                for entity in entities
-                if entity.get("is_direct_child", False)
-            ),
+            (entity for entity in entities if entity.get("is_direct_child", False)),
             next(iter(entities), {}),
         )
 
@@ -499,10 +600,6 @@ class _PrefabReference:
             float(scale.get("y", 1.0)),
             float(scale.get("z", 1.0)),
         )
-
-    @property
-    def require_ground(self):
-        return bool(self._entity_data().get("require_ground", False))
 
     @property
     def has_building_entity(self):
@@ -539,30 +636,29 @@ class _ComponentCallback:
 
 
 class _EntityComponent:
-    __slots__ = ("_entity", "_name", "_require_ground", "_values")
+    __slots__ = ("_entity", "_name", "_values")
 
-    def __init__(self, entity, name, require_ground=False):
+    def __init__(self, entity, name):
         object.__setattr__(self, "_entity", entity)
         object.__setattr__(self, "_name", name)
-        object.__setattr__(self, "_require_ground", require_ground)
         object.__setattr__(self, "_values", {})
 
     def _component_data(self):
-        return self._entity.nbt.setdefault("components", {}).setdefault(
-            self._name, {}
-        )
+        if self._entity.nbt is None:
+            return None
+        return self._entity.nbt.setdefault("components", {}).setdefault(self._name, {})
 
     def __getattr__(self, name):
-        if name == "requireGround":
-            data = self._component_data()
-            data.setdefault(name, self._require_ground)
-            return self._values.get(name, data[name])
         if name == "points":
-            return self._values.setdefault(name, self._component_data().setdefault(name, []))
+            if self._entity.nbt is None:
+                return self._values.setdefault(name, [])
+            return self._values.setdefault(
+                name, self._component_data().setdefault(name, [])
+            )
         if name in self._values:
             return self._values[name]
         data = self._component_data()
-        if name in data:
+        if data is not None and name in data:
             return data[name]
         return _ComponentCallback(self, name)
 
@@ -571,8 +667,9 @@ class _EntityComponent:
             object.__setattr__(self, name, value)
             return
         self._values[name] = value
-        if name != "points":
-            self._component_data()[name] = _component_value(value)
+        data = self._component_data()
+        if name != "points" and data is not None:
+            data[name] = _component_value(value)
 
 
 def _component_value(value):
@@ -606,10 +703,7 @@ class _EntityTransform:
 
     @property
     def localScale(self):
-        scale = self._entity.nbt.get("scale")
-        if scale is None:
-            scale = [-1.0 if self._entity.is_flipped else 1.0, 1.0, 1.0]
-        return Vector3(*scale)
+        return Vector3(*self._entity.scale)
 
     @localScale.setter
     def localScale(self, value):
@@ -617,7 +711,9 @@ class _EntityTransform:
         if len(scale) == 2:
             scale.append(1.0)
         self._entity.is_flipped = scale[0] < 0
-        self._entity.nbt["scale"] = scale
+        self._entity.scale = tuple(scale)
+        if self._entity.nbt is not None:
+            self._entity.nbt["scale"] = scale
 
     def GetChild(self, _index):
         return self
@@ -633,47 +729,12 @@ class _EntityInstance:
         self.transform = _EntityTransform(entity)
 
     def GetComponent(self, component):
-        name = getattr(component, "name", getattr(component, "__name__", str(component)))
+        name = getattr(
+            component, "name", getattr(component, "__name__", str(component))
+        )
         if name == "BuildingEntity" and not self._prefab.has_building_entity:
             return Plaything()
-        return _EntityComponent(
-            self._entity,
-            name,
-            require_ground=self._prefab.require_ground if name == "BuildingEntity" else False,
-        )
-
-
-class _ChunkUpdatedEvent:
-    __slots__ = ("_env", "_x", "_y")
-
-    def __init__(self, env, x, y):
-        self._env = env
-        self._x = int(x)
-        self._y = int(y)
-
-    def AddListener(self, listener):
-        component = getattr(listener, "_component", None)
-        if component is None:
-            return
-        entity = component._entity
-        listeners = entity.nbt.setdefault("chunkUpdatedListeners", [])
-        listeners.append(
-            {
-                "chunk": [self._x, self._y],
-                "component": component._name,
-                "callback": listener._name,
-            }
-        )
-
-
-class _ChunkUpdated:
-    def __init__(self, env):
-        self._env = env
-
-    def __getitem__(self, index):
-        if not isinstance(index, tuple) or len(index) != 2:
-            raise TypeError("ChunkUpdated indices must be an (x, y) pair")
-        return _ChunkUpdatedEvent(self._env, index[0], index[1])
+        return _EntityComponent(self._entity, name)
 
 
 class _BodyProxy:
@@ -707,9 +768,7 @@ class _Color:
 
     @staticmethod
     def Lerp(first, second, amount):
-        return tuple(
-            float(a + (b - a) * amount) for a, b in zip(first, second)
-        )
+        return tuple(float(a + (b - a) * amount) for a, b in zip(first, second))
 
 
 class _UnityObject:
@@ -864,7 +923,6 @@ class Environment:
         self.Physics2D = _Physics2D(self, legacy_down=True)
         self.EntityPhysics2D = _Physics2D(self)
         self.LayerMask = Plaything()
-        self.ChunkUpdated = _ChunkUpdated(self)
         self.fluid_manager = _FluidManager(self)
         self.fluid_manager._env = self
         self.FluidManager = SimpleNamespace(main=self.fluid_manager)
@@ -955,12 +1013,8 @@ class Environment:
             x = _next_random(
                 self, xs_range_ambig, 0 - int(self.halfWidth), self.halfWidth
             )
-            maximum_y = (
-                self.bodypos.y - 5.0 if is_trap else self.halfHeight
-            )
-            y = _next_random(
-                self, xs_range_ambig, 0 - int(self.halfHeight), maximum_y
-            )
+            maximum_y = self.bodypos.y - 5.0 if is_trap else self.halfHeight
+            y = _next_random(self, xs_range_ambig, 0 - int(self.halfHeight), maximum_y)
             position = Vector2(x, y)
             if _overlap_ground(self, position) and not spawn_in_ground:
                 continue
@@ -999,22 +1053,14 @@ class Environment:
 
             building_entity = instance.GetComponent(self.BuildingEntity)
             if building_entity:
-                instance.transform.position = (
-                    instance.transform.position + Vector2.down
+                instance.transform.position = instance.transform.position - Vector2.one
+                building_entity.blockPlacedOn = self.WorldToBlockPos(
+                    point + direction * 0.5
                 )
-                placed_on = self.WorldToBlockPos(point + direction * 0.5)
-                building_entity.blockPlacedOn = placed_on
-                if building_entity.requireGround:
-                    self.ChunkUpdated[
-                        int(placed_on.x / self.CHUNKSIZE),
-                        int(placed_on.y / self.CHUNKSIZE),
-                    ].AddListener(building_entity.CheckSeating)
 
             if random_flip:
                 instance.transform.localScale = Vector3(
-                    -1.0
-                    if _next_random(self, xs_range_float, 0.0, 1.0) > 0.5
-                    else 1.0,
+                    -1.0 if _next_random(self, xs_range_float, 0.0, 1.0) > 0.5 else 1.0,
                     1.0,
                     1.0,
                 )
@@ -1353,6 +1399,44 @@ class Environment:
             ):
                 self.FluidManager.main.SetLiquid(Vector2(x, y), 0)
         return self.bodypos
+
+    def _distribute_mini_barrels(self):
+        num = (
+            self.chunkWidth
+            * self.chunkHeight
+            * xs_range_float(0.18, 0.2)
+            * self.totalLootRarity
+            * (1.75 if self.biomeDepth == 8 else 1.0)
+        )
+        i = 0
+        while i < num:
+            vector = Vector2(
+                xs_range_ambig(-self.halfWidth, self.halfWidth),
+                xs_range_ambig(
+                    -self.halfHeight,
+                    self.bodypos.y - 5.0,
+                ),
+            )
+            if _overlap_ground(self, vector):
+                i += 1
+                continue
+
+            raycastHit2D = _raycast_down(self, vector, CHUNKSIZE)
+            if raycastHit2D:
+                num2 = max(1, round(xs_value() * xs_value() * 8.0))
+                liquids = [
+                    (
+                        _LIQUID_REGISTRY[xs_range_int(0, len(_LIQUID_REGISTRY))],
+                        xs_value() * 10000.0 / num2 * xs_value(),
+                    )
+                    for _ in range(num2)
+                ]
+                utils_create(
+                    "minibarrel",
+                    raycastHit2D.point + Vector2.up,
+                    nbt={"liquids": liquids},
+                )
+            i += 1
 
 
 def try_generate_specific(
