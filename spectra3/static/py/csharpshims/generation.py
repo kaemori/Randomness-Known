@@ -348,12 +348,13 @@ def _next_random(env, random_fn, *args):
 
 
 class Environment:
-    def __init__(self, world_state, package=None):
+    def __init__(self, world_state, package=None, season=""):
         from gpu_fnl import pyglslfnl
 
         self._state = world_state
         self._consolelog = world_state._consolelog
         self._package = package or {}
+        self.season = season
         self.biomeDepth = world_state.biome_depth
         self.width = world_state.width
         self.height = world_state.height
@@ -366,6 +367,7 @@ class Environment:
         self.worldBlocks = world_state.world_blocks
         self.world_entities = world_state.world_entities
         self.worldBuildingEntities = self.world_entities
+        self.bodypos = Vector2.zero
         self.fluid = world_state.world_blocks
         self.xs_state = world_state.random_state
         self.xs_value = xs_value
@@ -388,8 +390,7 @@ class Environment:
         self.WorldGeneration = world_state.run_settings
         self.totalLootRarity = None
         self.GetRunSettingFloat = world_state.run_settings.GetRunSettingFloat
-        self.biomeOverride = world_state.biome_override
-        self.OverrideSceneType = world_state.override_scene_type
+        self.biomeOverride = None
         self.fillnet = self.fillstart = self.fillorder = self.groundy = None
         self.Physics2D = _Physics2D(self)
         self.LayerMask = Plaything()
@@ -433,6 +434,7 @@ class Environment:
         self.isMercRun = world_state.force_merc_run
         self.ItemLock = Plaything()
         self.WorldPlaceChip = self._world_place_chip
+        self.WorldPlacePlayer = self._world_place_player
 
         self.as_dict = {
             key: value for key, value in vars(self).items() if not key.startswith("_")
@@ -675,6 +677,89 @@ class Environment:
             True,
         )
         self.utils_create(chip_asset, vector, 0.0)
+
+    def _place_body(self):
+        _on_placed = lambda: self.utils_create(
+            "jimmy",
+            self.bodypos - Vector2(0, 3),
+            0.0,
+        )
+        x = self.width // 2
+
+        if self.biomeDepth == 10:
+            for block_y in range(self.height):
+                block = int(self.worldBlocks[x, block_y])
+                if 1 <= block <= 42:
+                    continue
+                self.bodypos = Vector2(0, block_y - self.halfHeight)
+                _on_placed()
+                return
+        else:
+            found_air = False
+            for block_y in range(self.height - 1, -1, -1):
+                solid = 1 <= int(self.worldBlocks[x, block_y]) <= 42
+                if not solid:
+                    found_air = True
+                elif found_air:
+                    self.bodypos = Vector2(0, block_y - self.halfHeight)
+                    _on_placed()
+                    return
+
+        raise RuntimeError("No valid player spawnpoint!")
+
+    def _world_place_player(self):
+        self.SetLoadingText("genplacingplayer")
+        self._place_body()
+
+        if self.biomeDepth == 0:
+            self.GenerateBlockCircle(self.bodypos, 30, 3, 0.8, 0.0, True)
+            self.GenerateBlockCircle(self.bodypos, 36, 4, 0.3, 0.0, True)
+            self.GenerateBlockCircle(self.bodypos, 30, 0, 0.15, 0.0, True)
+            start_pos = self.WorldToBlockPos(self.bodypos + Vector2.up * 4)
+            start_prefab = self.Resources.Load("LifepodStart")
+            self.GenerateObjectAtPos(
+                start_pos,
+                start_prefab.transform.GetChild(0).GetComponent(self.Tilemap),
+                0.97,
+            )
+            lifepod_prefab = self.Resources.Load("Lifepod")
+            self.GenerateEntityAtPos(self.BlockToWorldPos(start_pos), lifepod_prefab)
+
+            if self.season == "holidays":
+                self.utils_create(
+                    "present",
+                    self.bodypos + Vector2.right * self.Random.Range(-2.0, 2.0),
+                    0.0,
+                )
+                self.utils_create("Special/holidaytree", self.bodypos, 0.0)
+            elif self.season == "halloween":
+                self.utils_create(
+                    "candybar",
+                    self.bodypos + Vector2.right * self.Random.Range(-2.0, 2.0),
+                    0.0,
+                )
+                self.utils_create(
+                    "hardcandy",
+                    self.bodypos + Vector2.right * self.Random.Range(-2.0, 2.0),
+                    0.0,
+                )
+                self.utils_create(
+                    "Special/jackolantern",
+                    self.bodypos + Vector2.down * 1.5,
+                    0.0,
+                )
+
+        block_pos = self.WorldToBlockPos(self.bodypos)
+        for x in range(
+            max(0, int(block_pos.x) - 16),
+            min(self.width, int(block_pos.x) + 17),
+        ):
+            for y in range(
+                max(1, int(block_pos.y) - 16),
+                min(self.height - 1, int(block_pos.y) + 17),
+            ):
+                self.FluidManager.main.SetLiquid(Vector2(x, y), 0)
+        return self.bodypos
 
 
 def try_generate_specific(

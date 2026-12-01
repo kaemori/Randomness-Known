@@ -147,6 +147,7 @@ async def generate_layer(
     runsettings=DEFAULT_PRESET,
     is_merc_run=False,
     _consolelog=print,
+    season="",
 ):
     if isinstance(layer, bool) or not isinstance(layer, int) or not 0 <= layer <= 10:
         raise ValueError(f"Layer must be an integer from 0 to 10, got {layer!r}")
@@ -162,7 +163,7 @@ async def generate_layer(
         force_merc_run=is_merc_run,
         _consolelog=_consolelog,
     )
-    env = Environment(world, package)
+    env = Environment(world, package, season=season)
     scope = env.as_dict
     scope["iceMap"] = _resize_ice_map(package["iceMap"], width, height)
     scope["iceGenCurve"] = iceGenCurve
@@ -254,6 +255,14 @@ async def generate_layer(
         return result
 
     scope["WorldPlaceChip"] = tracked_place_chip
+    place_player = env.WorldPlacePlayer
+
+    def tracked_place_player():
+        result = place_player()
+        scope["xs_state"] = tuple(env.xs_state)
+        return result
+
+    scope["WorldPlacePlayer"] = tracked_place_player
 
     tree = ast.parse(package["source"])
     tree = _AwaitGenerationCalls().visit(tree)
@@ -262,6 +271,7 @@ async def generate_layer(
     await scope["WorldGenerateTerrain"]()
     scope["WorldGenerateWorldBorders"]()
     scope["WorldPlaceChip"]()
+    scope["WorldPlacePlayer"]()
     return world
 
 

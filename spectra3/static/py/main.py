@@ -52,7 +52,7 @@ async def handle_generate_start(_event):
         renderer.set_world(world)
         consolelog(str(world_summary(world)))
     except Exception as error:
-        consolelog(f"Generation failed: {error}")
+        consolelog(f"Generation failed: {error}. Check the developer console!")
         raise
     finally:
         button.disabled = False

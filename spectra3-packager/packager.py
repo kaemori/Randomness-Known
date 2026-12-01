@@ -11,6 +11,8 @@ from PIL import Image
 
 from cparser.csfunc import getfunc, getfunc_as_py
 from cparser.structure_shorthand import structure_shorthand
+from cparser.splitter import nullify_branches
+
 from structures import build_structure_package, get_resource_set, initialize
 
 ROOT = Path(__file__).parent
@@ -143,6 +145,9 @@ def write_packages(terrain_source, function_sources, ice_map, structure_resource
         terrain_source,
     ]
     source = "\n\n".join(part.rstrip() for part in source_parts) + "\n"
+    # here goes biomeOverride
+    # source = nullify_branches(source, "biomeOverride")
+
     _validate_python(source, "terrgen.py")
     TERRAIN_SCRIPT_PATH.write_text(source, encoding="utf-8")
 
