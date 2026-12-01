@@ -129,6 +129,27 @@ _LIQUID_REGISTRY = [
     "producejuice",
     "refinedjuice",
 ]
+_AVAILABLE_MODIFIERS = [
+    {"index": 0, "name": "Foggy", "hide_on_first_layer": False},
+    {"index": 1, "name": "Warm", "hide_on_first_layer": False},
+    {"index": 2, "name": "Hot", "hide_on_first_layer": False},
+    {"index": 3, "name": "Cold", "hide_on_first_layer": False},
+    {"index": 4, "name": "Freezing", "hide_on_first_layer": False},
+    {"index": 5, "name": "Flooded", "hide_on_first_layer": False},
+    {"index": 6, "name": "Dry", "hide_on_first_layer": False},
+    {"index": 7, "name": "Rainy", "hide_on_first_layer": True},
+    {"index": 8, "name": "Infested", "hide_on_first_layer": False},
+    {"index": 9, "name": "Ionized", "hide_on_first_layer": True},
+    {"index": 10, "name": "Unchipped", "hide_on_first_layer": True},
+    {"index": 11, "name": "Turbulent", "hide_on_first_layer": True},
+    {"index": 12, "name": "Shiny", "hide_on_first_layer": False},
+    {"index": 13, "name": "Oxygenated", "hide_on_first_layer": False},
+    {"index": 14, "name": "Sterile", "hide_on_first_layer": False},
+    {"index": 15, "name": "Stable", "hide_on_first_layer": False},
+    {"index": 16, "name": "Beautiful", "hide_on_first_layer": False},
+    {"index": 17, "name": "Unsightly", "hide_on_first_layer": True},
+    {"index": 18, "name": "Rich", "hide_on_first_layer": False},
+]
 
 
 def _position(value):
@@ -957,6 +978,7 @@ class Environment:
         )
         self.SetBlockNoUpdate = self._set_block
         self.SetBlock = self._set_block
+        self.GenerateOres = None  # filled in runtime
         self.GenerateObjectAtPos = self._generate_object_at_pos
         self.GenerateEntityAtPos = self._generate_entity_at_pos
         self.GenerateCollapsedPods = self._generate_collapsed_pods
@@ -969,6 +991,7 @@ class Environment:
         self.GetClosestChunk = self._get_closest_chunk
 
         self.isMercRun = world_state.force_merc_run
+        self.layerModifier = None
         self.ItemLock = Plaything()
         self.WorldPlaceChip = self._world_place_chip
         self.WorldPlacePlayer = self._world_place_player
@@ -1073,6 +1096,13 @@ class Environment:
         result = await self._packaged_world_place_entities()
         self.as_dict["xs_state"] = tuple(self.xs_state)
         return result
+
+    async def FinishWorldGeneration(self):
+        self._distribute_mini_barrels()
+        modifier = self._apply_layer_modifiers()
+        self.as_dict["xs_state"] = tuple(self.xs_state)
+        self._consolelog(f"rolled modifier {modifier}")
+        return modifier
 
     def _draw_line(self, a, b, thickness, tile_id):
         x0, y0 = int(a.x), int(a.y)
@@ -1404,39 +1434,114 @@ class Environment:
         num = (
             self.chunkWidth
             * self.chunkHeight
-            * xs_range_float(0.18, 0.2)
+            * _next_random(self, xs_range_float, 0.18, 0.2)
             * self.totalLootRarity
             * (1.75 if self.biomeDepth == 8 else 1.0)
         )
         i = 0
         while i < num:
             vector = Vector2(
-                xs_range_ambig(-self.halfWidth, self.halfWidth),
-                xs_range_ambig(
-                    -self.halfHeight,
-                    self.bodypos.y - 5.0,
+                _next_random(self, xs_range_float, -self.halfWidth, self.halfWidth),
+                _next_random(
+                    self, xs_range_float, -self.halfHeight, self.bodypos.y - 5.0
                 ),
             )
             if _overlap_ground(self, vector):
                 i += 1
                 continue
 
-            raycastHit2D = _raycast_down(self, vector, CHUNKSIZE)
+            raycastHit2D = _raycast_down(self, vector, self.CHUNKSIZE)
             if raycastHit2D:
-                num2 = max(1, round(xs_value() * xs_value() * 8.0))
+                num2 = max(
+                    1,
+                    round(
+                        _next_random(self, xs_value)
+                        * _next_random(self, xs_value)
+                        * 8.0
+                    ),
+                )
                 liquids = [
                     (
-                        _LIQUID_REGISTRY[xs_range_int(0, len(_LIQUID_REGISTRY))],
-                        xs_value() * 10000.0 / num2 * xs_value(),
+                        _LIQUID_REGISTRY[
+                            _next_random(self, xs_range_int, 0, len(_LIQUID_REGISTRY))
+                        ],
+                        float(
+                            _next_random(self, xs_value)
+                            * 10000.0
+                            / num2
+                            * _next_random(self, xs_value)
+                        ),
                     )
                     for _ in range(num2)
                 ]
-                utils_create(
+                self.utils_create(
                     "minibarrel",
                     raycastHit2D.point + Vector2.up,
                     nbt={"liquids": liquids},
                 )
             i += 1
+
+    def _apply_layer_modifiers(self):
+        self.layerModifier = None
+        chance = self.GetRunSettingFloat("layermodifierchance")
+        if _next_random(self, xs_value) >= chance * 0.01:
+            return None
+
+        if self.biomeDepth <= 1 or self.biomeDepth == 10:
+            pool = [m for m in _AVAILABLE_MODIFIERS if not m["hide_on_first_layer"]]
+        elif self.isMercRun:
+            pool = [m for m in _AVAILABLE_MODIFIERS if m["name"] != "Unchipped"]
+        else:
+            pool = _AVAILABLE_MODIFIERS
+
+        chosen = pool[_next_random(self, xs_range_int, 0, len(pool))]
+        modifier_name = chosen["name"]
+
+        match modifier_name:
+            case "Flooded":
+                if self.biomeDepth != 8:
+                    self.PlaceLiquids(25, 1, 600)
+            case "Dry":
+                self.worldBlocks[self.worldBlocks >= 43] = 0
+            case "Infested":
+                self.DistributeEntities(
+                    self.Resources.Load("shadecrawler"), 1.7, 1.8, 2, 180, is_trap=True
+                )
+            case "Ionized":
+                self.DistributeEntities(
+                    self.Resources.Load("radbarrel"),
+                    1.2,
+                    1.3,
+                    1.5,
+                    0,
+                    0,
+                    False,
+                    False,
+                    None,
+                    True,
+                    Vector2.zero,
+                    False,
+                )
+                self.DistributeEntities(
+                    self.Resources.Load("antirad"),
+                    0.25,
+                    0.3,
+                    1,
+                    0,
+                    0,
+                    False,
+                    False,
+                    None,
+                    True,
+                    Vector2.zero,
+                    False,
+                )
+            case "Rich":
+                self.GenerateOres(True)
+                self.GenerateOres(True)
+
+        self.layerModifier = modifier_name
+        return modifier_name
 
 
 def try_generate_specific(
@@ -1519,7 +1624,6 @@ def _place_template(env, template, origin, chance=1.0, child_index=None):
 
 def _place_entities(env, template, world_origin):
     for entry in template.get("entities", ()):
-        print(entry)
         if not entry.get("is_direct_child", True):
             continue
         pos = entry["position"]

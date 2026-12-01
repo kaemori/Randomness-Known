@@ -275,7 +275,8 @@ async def generate_layer(
     scope["WorldGenerateWorldBorders"]()
     scope["WorldPlaceChip"]()
     scope["WorldPlacePlayer"]()
-    await scope["WorldPlaceEntities"]()
+    env.GenerateOres = scope["GenerateOres"]
+    await env.FinishWorldGeneration()
     return world
 
 

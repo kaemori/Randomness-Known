@@ -114,7 +114,12 @@ module_init(use_cache=False, write_cache=True)
 # with open(r"wawa.py", "w") as f:
 #     print(worldborders, file=f)
 
-minbarrels = getfunc_as_py("WorldGeneration", "DistributeMiniBarrels", as_func=True)
+# minbarrels = getfunc_as_py("WorldGeneration", "DistributeMiniBarrels", as_func=True)
+
+# with open(r"wawa.py", "w") as f:
+#     print(minbarrels, file=f)
+
+modif = getfunc_as_py("WorldGeneration", "ApplyLayerModifiers", as_func=True)
 
 with open(r"wawa.py", "w") as f:
-    print(minbarrels, file=f)
+    print(modif, file=f)

@@ -112,8 +112,6 @@ class TerrainRenderer:
         self._terrain_state = None
         self._terrain_offset = (0.0, 0.0)
 
-        self.consolelog("<renderer> Hello from the canvas!")
-
     def _warn_once(self, key, message):
         if key not in self._warned:
             self._warned.add(key)
@@ -208,7 +206,6 @@ class TerrainRenderer:
         for name in manifest.get("entities", []):
             image_path = image_dir / f"{name}.png"
             if image_path.exists():
-                # self.consolelog(image_path.resolve())
                 images[name.lower()] = pygame.image.load(
                     str(image_path)
                 ).convert_alpha()
@@ -485,7 +482,7 @@ class TerrainRenderer:
             return None
         asset_name = Path(str(asset)).stem.lower()
         image = self.entity_images.get(asset_name)
-        if image is None:
+        if image is None and asset_name not in ("background", "back"):
             self._warn_once(
                 ("no-texture", asset_name),
                 f"no texture for entity '{asset_name}'",

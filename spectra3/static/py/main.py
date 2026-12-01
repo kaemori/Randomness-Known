@@ -50,7 +50,7 @@ async def handle_generate_start(_event):
             _consolelog=consolelog,
         )
         renderer.set_world(world)
-        consolelog(str(world_summary(world)))
+        consolelog("Done!")
     except Exception as error:
         consolelog(f"Generation failed: {error}. Check the developer console!")
         raise
@@ -107,12 +107,11 @@ def show_initial_structure():
         Vector2(world.half_width, world.half_height),
         template.GetComponent(env.Tilemap),
     )
-    # consolelog(template.GetComponent(env.Tilemap))
     env.GenerateEntityAtPos(Vector2.one * 0.5 - Vector2.one, template)
     renderer.set_world(world)
     renderer.zoom = 15.26
     renderer.fit_to_window(_reset_zoom=False)
-    consolelog(str(world_summary(world)))
+    consolelog("Done!")
 
 
 def setup():
