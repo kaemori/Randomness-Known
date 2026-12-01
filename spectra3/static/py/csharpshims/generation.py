@@ -401,6 +401,7 @@ class Environment:
         self.GameObject = Plaything()
         self.Tilemap = Plaything()
         self.utils_create = lambda *args, **kwargs: utils_create(self, *args, **kwargs)
+        self.UpdateWorld = lambda: self._consolelog("UpdateWorld called...")
         self.GenerateBlockCircle = lambda *args, **kwargs: _generate_block_circle(
             self, *args, **kwargs
         )

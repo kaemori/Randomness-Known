@@ -22,20 +22,11 @@ OUTPUT_DIR = ROOT
 SPECTRA3_DIR = ROOT.parent / "spectra3" / "static" / "py"
 LAYERS = tuple(range(11))
 
+TERRAIN_PACKAGE_PATH = OUTPUT_DIR / "terrgen.pkg"
+STRUCTURE_PACKAGE_PATH = OUTPUT_DIR / "structures.pkg"
 
-def _validate_python(source, name):
-    try:
-        ast.parse(source, filename=name)
-    except SyntaxError as exc:
-        raise ValueError(f"Invalid generated Python for {name}: {exc}") from exc
-
-
-def build_package(casproject_path=None):
-    casproject_path = Path(casproject_path or ROOT / "casproject").resolve()
-    initialize(casproject_path)
-    terrain_source = getfunc_as_py("WorldGeneration", "WorldGenerateTerrain")
-    for old, new in (
-        ("UpdateWorld()", ""),
+SOURCE_PATCHES = {
+    "WorldGenerateTerrain": (
         (
             "utils_create('Special/marbleBackground', BlockToWorldPos(Vector2Int(num16, num17)), xs_value() * 360.0)",
             "xs_value()",
@@ -51,99 +42,103 @@ def build_package(casproject_path=None):
             "pixelBilinear == Color.green",
             "pixelBilinear[0] == 0.0 and pixelBilinear[1] == 1.0 and pixelBilinear[2] == 0.0",
         ),
-    ):
-        terrain_source = terrain_source.replace(old, new)
-    raw_structure_source = getfunc_as_py(
-        "WorldGeneration", "WorldGenerateStructures", as_func=True
-    ).replace("OverrideSceneType.None", "None")
-    structure_source = structure_shorthand(raw_structure_source)
+    ),
+    "WorldGenerateStructures": (("OverrideSceneType.None", "None"),),
+    "GenerateOres": (
+        ("def GenerateOres(forceTitanium):", "def GenerateOres(forceTitanium=False):"),
+    ),
+}
 
-    drop_capsule_source = getfunc_as_py(
-        "WorldGeneration", "GenerateDropCapsules", as_func=True
-    )
-    drop_capsule_position = (
-        "Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), "
-        "xs_range_ambig(0 - int(halfWidth), halfWidth))"
-    )
-    corrected_drop_capsule_position = (
-        "Vector2(xs_range_ambig(0 - int(halfWidth), halfWidth), "
-        "xs_range_ambig(0 - int(halfHeight), halfHeight))"
-    )
-    if drop_capsule_source.count(drop_capsule_position) != 1:
-        raise ValueError("Could not locate drop-capsule position generation")
-    drop_capsule_source = drop_capsule_source.replace(
-        drop_capsule_position, corrected_drop_capsule_position, 1
-    )
+SIMPLE_FUNCTIONS = (
+    "GenerateOres",
+    "GenerateTree",
+    "GenerateBigMushroom",
+    "GenerateDropCapsules",
+)
 
-    raw_sources = {
-        "GenerateOres": getfunc_as_py(
-            "WorldGeneration", "GenerateOres", as_func=True
-        ).replace(
-            "def GenerateOres(forceTitanium):",
-            "def GenerateOres(forceTitanium=False):",
-        ),
-        "WorldGenerateStructures": structure_source,
-        "GenerateTree": getfunc_as_py("WorldGeneration", "GenerateTree", as_func=True),
-        "GenerateBigMushroom": getfunc_as_py(
-            "WorldGeneration", "GenerateBigMushroom", as_func=True
-        ),
-        "GenerateDropCapsules": drop_capsule_source,
-    }
-    pod_sources = "\n".join(
-        getfunc("WorldGeneration", function_name)
-        for function_name in ("GenerateCollapsedPods", "GenerateLifePods")
-    )
-    resource_sources = [terrain_source, raw_structure_source]
-    resource_sources.extend(
-        source
-        for name, source in raw_sources.items()
-        if name != "WorldGenerateStructures"
-    )
-    resource_sources.append(pod_sources)
-    structure_resources = get_resource_set("\n".join(resource_sources))
-    for function_name in (
-        "WorldGenerateStructures",
-        "GenerateDropCapsules",
-    ):
-        raw_sources[function_name] = structure_shorthand(raw_sources[function_name])
-    function_layers = {
-        name: {
-            str(layer): collapse_biome_depth(
-                source.replace("UpdateWorld()", "").replace("exit()", "return"),
-                layer,
-            )
-            for layer in LAYERS
-        }
-        for name, source in raw_sources.items()
+NEEDS_STRUCTURE_SHORTHAND = ("WorldGenerateStructures", "GenerateDropCapsules")
+POD_FUNCTIONS = ("GenerateCollapsedPods", "GenerateLifePods")
+
+
+def _validate_python(source, name):
+    try:
+        ast.parse(source, filename=name)
+    except SyntaxError as exc:
+        raise ValueError(f"Invalid generated Python for {name}: {exc}") from exc
+
+
+def _apply_patches(source, function_name):
+    for old, new in SOURCE_PATCHES.get(function_name, ()):
+        source = source.replace(old, new)
+    return source
+
+
+def _extract_function(function_name, as_func=True):
+    source = getfunc_as_py("WorldGeneration", function_name, as_func=as_func)
+    return _apply_patches(source, function_name)
+
+
+def _split_by_layer(source):
+    return {
+        str(layer): collapse_biome_depth(source.replace("exit()", "return"), layer)
+        for layer in LAYERS
     }
 
-    terrain_tree = ast.parse(terrain_source)
-    if find_dispatch(terrain_tree, "biomeDepth") is None:
-        terrain_layers = {str(layer): terrain_source for layer in LAYERS}
-    else:
-        terrain_layers = {
-            str(layer): get_layer(terrain_source, layer) for layer in LAYERS
-        }
 
+def _split_terrain_by_layer(terrain_source):
+    return {str(layer): get_layer(terrain_source, layer) for layer in LAYERS}
+
+
+def extract_terrain():
+    terrain_source = _extract_function("WorldGenerateTerrain", as_func=False)
+    terrain_layers = _split_terrain_by_layer(terrain_source)
     for layer, source in terrain_layers.items():
         _validate_python(
             "async def _run():\n" + textwrap.indent(source, "    "),
             f"WorldGenerateTerrain[{layer}]",
         )
-    for function_name, layer_map in function_layers.items():
-        for layer, source in layer_map.items():
-            _validate_python(source, f"{function_name}[{layer}]")
+    return terrain_source, terrain_layers
 
-    structure_package_path = OUTPUT_DIR / "structures.pkg"
-    build_structure_package(structure_resources, structure_package_path)
 
+def extract_functions():
+    raw_sources = {name: _extract_function(name) for name in SIMPLE_FUNCTIONS}
+    raw_structure_source = _extract_function("WorldGenerateStructures")
+    raw_sources["WorldGenerateStructures"] = structure_shorthand(raw_structure_source)
+
+    layered_sources = {}
+    for name, source in raw_sources.items():
+        if name in NEEDS_STRUCTURE_SHORTHAND and name != "WorldGenerateStructures":
+            source = structure_shorthand(source)
+            raw_sources[name] = source
+        layered_sources[name] = _split_by_layer(source)
+        for layer, layer_source in layered_sources[name].items():
+            _validate_python(layer_source, f"{name}[{layer}]")
+
+    return raw_structure_source, raw_sources, layered_sources
+
+
+def collect_structure_resources(terrain_source, raw_structure_source, raw_sources):
+    pod_source = "\n".join(getfunc("WorldGeneration", name) for name in POD_FUNCTIONS)
+    scanned_sources = [terrain_source, raw_structure_source]
+    scanned_sources += [
+        src for name, src in raw_sources.items() if name != "WorldGenerateStructures"
+    ]
+    scanned_sources.append(pod_source)
+    return get_resource_set("\n".join(scanned_sources))
+
+
+def load_ice_map(casproject_path):
     ice_map_path = casproject_path / "Assets" / "Texture2D" / "icemap.png"
     if not ice_map_path.is_file():
         raise FileNotFoundError(
             f"Required ice biome texture is missing: {ice_map_path}"
         )
     with Image.open(ice_map_path) as image:
-        ice_map = np.asarray(image.convert("RGB"), dtype=np.uint8)[::-1].copy()
+        return np.asarray(image.convert("RGB"), dtype=np.uint8)[::-1].copy()
+
+
+def write_packages(terrain_layers, function_layers, ice_map, structure_resources):
+    build_structure_package(structure_resources, STRUCTURE_PACKAGE_PATH)
 
     packaged = {
         "format": "spectra3-terrgen-v1",
@@ -152,14 +147,27 @@ def build_package(casproject_path=None):
         "Functions": function_layers,
         "iceMap": ice_map,
     }
-    terrain_package_path = OUTPUT_DIR / "terrgen.pkg"
-    with terrain_package_path.open("wb") as package_file:
+    with TERRAIN_PACKAGE_PATH.open("wb") as package_file:
         pickle.dump(packaged, package_file, protocol=pickle.HIGHEST_PROTOCOL)
 
     SPECTRA3_DIR.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(terrain_package_path, SPECTRA3_DIR / terrain_package_path.name)
-    shutil.copy2(structure_package_path, SPECTRA3_DIR / structure_package_path.name)
+    shutil.copy2(TERRAIN_PACKAGE_PATH, SPECTRA3_DIR / TERRAIN_PACKAGE_PATH.name)
+    shutil.copy2(STRUCTURE_PACKAGE_PATH, SPECTRA3_DIR / STRUCTURE_PACKAGE_PATH.name)
     return packaged
+
+
+def build_package(casproject_path=None):
+    casproject_path = Path(casproject_path or ROOT / "casproject").resolve()
+    initialize(casproject_path)
+
+    terrain_source, terrain_layers = extract_terrain()
+    raw_structure_source, raw_sources, function_layers = extract_functions()
+    structure_resources = collect_structure_resources(
+        terrain_source, raw_structure_source, raw_sources
+    )
+    ice_map = load_ice_map(casproject_path)
+
+    return write_packages(terrain_layers, function_layers, ice_map, structure_resources)
 
 
 if __name__ == "__main__":
