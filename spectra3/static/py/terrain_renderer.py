@@ -7,6 +7,8 @@ import pygame
 
 from csharpshims.state import _serialize_entity_value
 
+BACKGROUND_ENTITY_NAMES = {"holidaytree", "wallflower"}
+
 BACKGROUND = (25, 25, 35)
 FLUID_COLOR = (34, 51, 85)
 FLUID_IDS_TO_IMAGE = {
@@ -557,6 +559,13 @@ class TerrainRenderer:
             height,
         )
 
+    def _entity_sort_name(self, entity):
+        if isinstance(entity, dict):
+            asset = entity.get("assetpath") or entity.get("id") or entity.get("name")
+        else:
+            asset = getattr(entity, "assetpath", None)
+        return Path(str(asset)).stem.lower() if asset else ""
+
     def _draw_entities(self, screen_width, screen_height):
         self.hovered_entity = None
         scale = self.zoom / TILE_SIZE
@@ -569,6 +578,7 @@ class TerrainRenderer:
         visible_bottom = self.offset_y - half_h - margin
         visible_top = self.offset_y + screen_height / self.zoom - half_h + margin
 
+        visible_entities = []
         for entity in self.entities:
             quick = self._entity_position(entity)
             if quick is None:
@@ -579,7 +589,15 @@ class TerrainRenderer:
                 and visible_bottom <= raw_y <= visible_top
             ):
                 continue
+            visible_entities.append(entity)
 
+        visible_entities.sort(
+            key=lambda e: (
+                0 if self._entity_sort_name(e) in BACKGROUND_ENTITY_NAMES else 1
+            )
+        )
+
+        for entity in visible_entities:
             data = self._entity_data(entity)
             if data is None:
                 continue

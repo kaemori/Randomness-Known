@@ -135,6 +135,26 @@
         {% endfor %}
       </select>
 
+      <label for="force-merc">Force Merc:</label>
+      <input type="checkbox" id="force-merc" checked autocomplete="off" />
+
+      <label for="force-modifier">Force Modifier:</label>
+      <select id="force-modifier" autocomplete="off">
+        <option value="" selected>Random</option>
+        <option>Flooded</option>
+        <option>Dry</option>
+        <option>Infested</option>
+        <option>Ionized</option>
+        <option>Rich</option>
+      </select>
+
+      <label for="season-select">Use Season:</label>
+      <select id="season-select" autocomplete="off">
+        <option value="" selected>None</option>
+        <option value="holidays">Holiday</option>
+        <option value="halloween">Halloween</option>
+      </select>
+
       <label for="seed">Seed:</label>
       <input type="text" id="seed" placeholder="FF0048" autocomplete="off" />
 
@@ -188,7 +208,8 @@ The chip usually spawns inside surrounding blocks for reasons that's not my faul
       <pre>
 known limitation:
         in casu, buildingentities can spawn on other solid buildingentities, the most prevalent case being traps/plants spawning on dropcapsules. this does not happen here, due to implementation differences
-        i cannot make grabberplants and grabbermushroom have it's organic tentacle curls. therefore i will not be rendering them.</pre>
+        i cannot make grabberplants and grabbermushroom have it's organic tentacle curls. therefore i will not be rendering them.
+        traders currently cannot generate trade item lists. mainly due to my lack of willpower.</pre>
     </div>
 
     <script

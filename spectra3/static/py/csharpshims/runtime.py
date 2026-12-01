@@ -150,6 +150,7 @@ async def generate_layer(
     is_merc_run=False,
     _consolelog=print,
     season="",
+    force_modifier=None,
 ):
     if isinstance(layer, bool) or not isinstance(layer, int) or not 0 <= layer <= 10:
         raise ValueError(f"Layer must be an integer from 0 to 10, got {layer!r}")
@@ -167,7 +168,7 @@ async def generate_layer(
         _consolelog=_consolelog,
     )
     await _yield_control(None)
-    env = Environment(world, package, season=season)
+    env = Environment(world, package, season=season, force_modifier=force_modifier)
     scope = env.as_dict
     scope["iceMap"] = _resize_ice_map(package["iceMap"], width, height)
     scope["iceGenCurve"] = iceGenCurve

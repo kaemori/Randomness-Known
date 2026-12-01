@@ -36,6 +36,9 @@ async def handle_generate_start(_event):
     layer = int(document.getElementById("layer-select").value)
     seed = document.getElementById("seed").value or "FF0048"
     runsettings = document.getElementById("runsettings").value or DEFAULT_PRESET
+    is_merc_run = document.getElementById("force-merc").checked
+    force_modifier = document.getElementById("force-modifier").value or None
+    season = document.getElementById("season-select").value
 
     button.disabled = True
     consolelog(f"Generating layer {layer+1}...")
@@ -46,7 +49,9 @@ async def handle_generate_start(_event):
             layer,
             seed=seed,
             runsettings=runsettings,
-            is_merc_run=True,
+            is_merc_run=is_merc_run,
+            force_modifier=force_modifier,
+            season=season,
             _consolelog=consolelog,
         )
         renderer.set_world(world)

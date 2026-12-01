@@ -891,13 +891,17 @@ def _next_random(env, random_fn, *args):
 
 
 class Environment:
-    def __init__(self, world_state, package=None, season=""):
+    def __init__(self, world_state, package=None, season="", force_modifier=None):
         from gpu_fnl import pyglslfnl
 
         self._state = world_state
         self._consolelog = world_state._consolelog
         self._package = package or {}
         self.season = season
+        modifier_names = {modifier["name"] for modifier in _AVAILABLE_MODIFIERS}
+        if force_modifier is not None and force_modifier not in modifier_names:
+            raise ValueError(f"Unknown forced modifier: {force_modifier!r}")
+        self.force_modifier = force_modifier
         self.biomeDepth = world_state.biome_depth
         self.width = world_state.width
         self.height = world_state.height
@@ -1486,19 +1490,24 @@ class Environment:
 
     def _apply_layer_modifiers(self):
         self.layerModifier = None
-        chance = self.GetRunSettingFloat("layermodifierchance")
-        if _next_random(self, xs_value) >= chance * 0.01:
-            return None
-
-        if self.biomeDepth <= 1 or self.biomeDepth == 10:
-            pool = [m for m in _AVAILABLE_MODIFIERS if not m["hide_on_first_layer"]]
-        elif self.isMercRun:
-            pool = [m for m in _AVAILABLE_MODIFIERS if m["name"] != "Unchipped"]
+        if self.force_modifier is not None:
+            modifier_name = self.force_modifier
         else:
-            pool = _AVAILABLE_MODIFIERS
+            chance = self.GetRunSettingFloat("layermodifierchance")
+            if _next_random(self, xs_value) >= chance * 0.01:
+                return None
 
-        chosen = pool[_next_random(self, xs_range_int, 0, len(pool))]
-        modifier_name = chosen["name"]
+            if self.biomeDepth <= 1 or self.biomeDepth == 10:
+                pool = [
+                    m for m in _AVAILABLE_MODIFIERS if not m["hide_on_first_layer"]
+                ]
+            elif self.isMercRun:
+                pool = [m for m in _AVAILABLE_MODIFIERS if m["name"] != "Unchipped"]
+            else:
+                pool = _AVAILABLE_MODIFIERS
+
+            chosen = pool[_next_random(self, xs_range_int, 0, len(pool))]
+            modifier_name = chosen["name"]
 
         match modifier_name:
             case "Flooded":
