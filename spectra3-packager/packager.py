@@ -166,6 +166,9 @@ def write_packages(terrain_source, function_sources, ice_map, structure_resource
         terrain_source,
     ]
     source = "\n\n".join(part.rstrip() for part in source_parts) + "\n"
+    source = "\n".join(
+        [line for line in source.splitlines() if "ChunkUpdated" not in line]
+    )
     # here goes biomeOverride
     # source = nullify_branches(source, "biomeOverride")
 

@@ -688,6 +688,9 @@ class _EntityComponent:
             object.__setattr__(self, name, value)
             return
         self._values[name] = value
+        if self._name == "SpriteRenderer" and name == "size":
+            if self._entity.nbt is None:
+                self._entity.nbt = {}
         data = self._component_data()
         if name != "points" and data is not None:
             data[name] = _component_value(value)
@@ -1628,12 +1631,16 @@ def _place_entities(env, template, world_origin):
             continue
         pos = entry["position"]
         assetpath = entry.get("assetpath") or entry.get("id") or entry.get("name")
+        scale = entry.get("scale", {})
         entity = _spawn_entity(
             env,
             assetpath,
             (world_origin.x + float(pos["x"]), world_origin.y + float(pos["y"])),
             float(entry.get("rotation_deg", 0.0)),
-            float(entry.get("scale", {}).get("x", 1.0)) < 0,
+            float(scale.get("x", 1.0)) < 0,
         )
+        length = entry.get("length")
+        if entity is not None and length is not None and float(length) > 0:
+            entity.nbt = {"height": float(length)}
         if entity is not None and _is_crystal(assetpath):
             _CrystalSpawnHandle(env, entity).GenerationFinished()

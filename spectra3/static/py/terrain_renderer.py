@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 import pygame
 
+from csharpshims.state import _serialize_entity_value
+
 BACKGROUND = (25, 25, 35)
 FLUID_COLOR = (34, 51, 85)
 FLUID_IDS_TO_IMAGE = {
@@ -527,6 +529,20 @@ class TerrainRenderer:
         color = nbt.get("color")
         if color is not None and len(color) < 3:
             color = None
+        height = nbt.get("height")
+        if height is None:
+            sprite_renderer = nbt.get("components", {}).get("SpriteRenderer", {})
+            size = sprite_renderer.get("size")
+            if isinstance(size, dict):
+                height = size.get("y")
+            elif isinstance(size, (list, tuple)) and len(size) > 1:
+                height = size[1]
+        try:
+            height = float(height) if height is not None else None
+        except (TypeError, ValueError):
+            height = None
+        if height is not None and (not np.isfinite(height) or height <= 0):
+            height = None
         asset_name = Path(str(asset)).stem.lower()
         return (
             asset_name,
@@ -538,6 +554,7 @@ class TerrainRenderer:
             abs(float(entity_scale[1])),
             tuple(float(channel) for channel in color[:4]) if color else None,
             nbt,
+            height,
         )
 
     def _draw_entities(self, screen_width, screen_height):
@@ -576,11 +593,14 @@ class TerrainRenderer:
                 scale_y,
                 color,
                 nbt,
+                target_height,
             ) = data
             entity_position = (world_x, world_y)
             image = self.entity_images.get(name)
             if image is None:
                 continue
+            if target_height is not None:
+                scale_y *= target_height * TILE_SIZE / image.get_height()
             world_x += half_w
             world_y += half_h
             width = max(round(image.get_width() * scale * scale_x), 2)
@@ -646,10 +666,15 @@ class TerrainRenderer:
             f"scale=({scale_x:.2f}, {scale_y:.2f})"
         )
         if entity["nbt"]:
-            nbt_text = json.dumps(
-                entity["nbt"], ensure_ascii=True, separators=(",", ":")
-            )
-            text += f"   NBT={nbt_text}"
+            try:
+                nbt_text = json.dumps(
+                    _serialize_entity_value(entity["nbt"]),
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                )
+                text += f"   NBT={nbt_text}"
+            except TypeError:
+                text += "   Failed to serialize existing NBT data"
 
         max_width = max(self.screen.get_width() - 28, 1)
         lines = []

@@ -886,7 +886,6 @@ async def WorldPlaceEntities():
                 if raycastHit2D6 and raycastHit2D6.point.y < halfHeight - 5.0:
                     gameObject = utils_create('stalactite', raycastHit2D6.point + Vector2.down * 1.5, Quaternion.identity)
                     gameObject.GetComponent(BuildingEntity).blockPlacedOn = WorldToBlockPos(raycastHit2D6.point + Vector2.up * 0.5)
-                    ChunkUpdated[WorldToBlockPos(raycastHit2D6.point + Vector2.up * 0.5).x / CHUNKSIZE, WorldToBlockPos(raycastHit2D6.point + Vector2.up * 0.5).y / CHUNKSIZE].AddListener(gameObject.GetComponent(StalactiteDropper).CheckSeating)
                     gameObject.transform.localScale = Vector3(-1.0 if xs_range_float(0.0, 1.0) > 0.5 else 1.0, 1.0, 1.0)
             num10 += 1
         num6 = chunkWidth * chunkHeight * xs_range_float(6.0, 7.0) * (1.0 if biomeDepth == 2 else 0.1)
@@ -1014,7 +1013,6 @@ async def WorldPlaceEntities():
                 if raycastHit2D11 and raycastHit2D11.point.y < halfHeight - 5.0:
                     gameObject4 = utils_create('icestalactite', raycastHit2D11.point + Vector2.down * 1.5, Quaternion.identity)
                     gameObject4.GetComponent(BuildingEntity).blockPlacedOn = WorldToBlockPos(raycastHit2D11.point + Vector2.up * 0.5)
-                    ChunkUpdated[WorldToBlockPos(raycastHit2D11.point + Vector2.up * 0.5).x / CHUNKSIZE, WorldToBlockPos(raycastHit2D11.point + Vector2.up * 0.5).y / CHUNKSIZE].AddListener(gameObject4.GetComponent(StalactiteDropper).CheckSeating)
                     gameObject4.transform.localScale = Vector3(-1.0 if xs_range_float(0.0, 1.0) > 0.5 else 1.0, 1.0, 1.0)
             num19 += 1
         num18 = chunkWidth * chunkHeight * xs_range_float(0.24, 0.3) * totalTrapRarity
