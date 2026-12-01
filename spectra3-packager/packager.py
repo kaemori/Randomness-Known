@@ -1,28 +1,23 @@
 import argparse
 import ast
-import pickle
 import shutil
 import textwrap
+import base64
+import zlib
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from cparser.csfunc import getfunc, getfunc_as_py
-from cparser.splitter import (
-    collapse_biome_depth,
-    find_dispatch,
-    get_layer,
-)
 from cparser.structure_shorthand import structure_shorthand
 from structures import build_structure_package, get_resource_set, initialize
 
 ROOT = Path(__file__).parent
 OUTPUT_DIR = ROOT
 SPECTRA3_DIR = ROOT.parent / "spectra3" / "static" / "py"
-LAYERS = tuple(range(11))
 
-TERRAIN_PACKAGE_PATH = OUTPUT_DIR / "terrgen.pkg"
+TERRAIN_SCRIPT_PATH = OUTPUT_DIR / "terrgen.py"
 STRUCTURE_PACKAGE_PATH = OUTPUT_DIR / "structures.pkg"
 
 SOURCE_PATCHES = {
@@ -42,6 +37,8 @@ SOURCE_PATCHES = {
             "pixelBilinear == Color.green",
             "pixelBilinear[0] == 0.0 and pixelBilinear[1] == 1.0 and pixelBilinear[2] == 0.0",
         ),
+        ("OverrideSceneType.Tutorial", 'float("nan")'),
+        ("OverrideSceneType.Debug", 'float("nan")'),
     ),
     "WorldGenerateStructures": (("OverrideSceneType.None", "None"),),
     "GenerateOres": (
@@ -78,26 +75,10 @@ def _extract_function(function_name, as_func=True):
     return _apply_patches(source, function_name)
 
 
-def _split_by_layer(source):
-    return {
-        str(layer): collapse_biome_depth(source.replace("exit()", "return"), layer)
-        for layer in LAYERS
-    }
-
-
-def _split_terrain_by_layer(terrain_source):
-    return {str(layer): get_layer(terrain_source, layer) for layer in LAYERS}
-
-
 def extract_terrain():
-    terrain_source = _extract_function("WorldGenerateTerrain", as_func=False)
-    terrain_layers = _split_terrain_by_layer(terrain_source)
-    for layer, source in terrain_layers.items():
-        _validate_python(
-            "async def _run():\n" + textwrap.indent(source, "    "),
-            f"WorldGenerateTerrain[{layer}]",
-        )
-    return terrain_source, terrain_layers
+    terrain_source = _extract_function("WorldGenerateTerrain")
+    _validate_python(terrain_source, "WorldGenerateTerrain")
+    return terrain_source
 
 
 def extract_functions():
@@ -105,16 +86,13 @@ def extract_functions():
     raw_structure_source = _extract_function("WorldGenerateStructures")
     raw_sources["WorldGenerateStructures"] = structure_shorthand(raw_structure_source)
 
-    layered_sources = {}
     for name, source in raw_sources.items():
         if name in NEEDS_STRUCTURE_SHORTHAND and name != "WorldGenerateStructures":
             source = structure_shorthand(source)
             raw_sources[name] = source
-        layered_sources[name] = _split_by_layer(source)
-        for layer, layer_source in layered_sources[name].items():
-            _validate_python(layer_source, f"{name}[{layer}]")
+        _validate_python(source, name)
 
-    return raw_structure_source, raw_sources, layered_sources
+    return raw_structure_source, raw_sources
 
 
 def collect_structure_resources(terrain_source, raw_structure_source, raw_sources):
@@ -137,42 +115,62 @@ def load_ice_map(casproject_path):
         return np.asarray(image.convert("RGB"), dtype=np.uint8)[::-1].copy()
 
 
-def write_packages(terrain_layers, function_layers, ice_map, structure_resources):
+def _ice_map_source(ice_map):
+    encoded = base64.b85encode(zlib.compress(ice_map.tobytes())).decode("ascii")
+    encoded_lines = textwrap.wrap(encoded, width=100)
+    literals = "\n".join(f"    {line!r}" for line in encoded_lines)
+    height, width, channels = ice_map.shape
+    return (
+        f"_ICE_MAP_SHAPE = ({height}, {width}, {channels})\n"
+        "_ICE_MAP_DATA = (\n"
+        f"{literals}\n"
+        ")\n"
+        "if 'iceMap' not in globals():\n"
+        "    iceMap = np.frombuffer(\n"
+        "        zlib.decompress(base64.b85decode(_ICE_MAP_DATA)), dtype=np.uint8\n"
+        "    ).reshape(_ICE_MAP_SHAPE)\n"
+    )
+
+
+def write_packages(terrain_source, function_sources, ice_map, structure_resources):
     build_structure_package(structure_resources, STRUCTURE_PACKAGE_PATH)
 
-    packaged = {
-        "format": "spectra3-terrgen-v1",
-        "layers": list(LAYERS),
-        "WorldGenerateTerrain": terrain_layers,
-        "Functions": function_layers,
-        "iceMap": ice_map,
-    }
-    with TERRAIN_PACKAGE_PATH.open("wb") as package_file:
-        pickle.dump(packaged, package_file, protocol=pickle.HIGHEST_PROTOCOL)
+    source_parts = [
+        "import base64\nimport zlib\nimport numpy as np\n",
+        "TERRGEN_FORMAT = 'spectra3-terrgen-v2'\n",
+        _ice_map_source(ice_map),
+        *function_sources.values(),
+        terrain_source,
+    ]
+    source = "\n\n".join(part.rstrip() for part in source_parts) + "\n"
+    _validate_python(source, "terrgen.py")
+    TERRAIN_SCRIPT_PATH.write_text(source, encoding="utf-8")
 
     SPECTRA3_DIR.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(TERRAIN_PACKAGE_PATH, SPECTRA3_DIR / TERRAIN_PACKAGE_PATH.name)
+    shutil.copy2(TERRAIN_SCRIPT_PATH, SPECTRA3_DIR / TERRAIN_SCRIPT_PATH.name)
     shutil.copy2(STRUCTURE_PACKAGE_PATH, SPECTRA3_DIR / STRUCTURE_PACKAGE_PATH.name)
-    return packaged
+    return source
 
 
 def build_package(casproject_path=None):
     casproject_path = Path(casproject_path or ROOT / "casproject").resolve()
     initialize(casproject_path)
 
-    terrain_source, terrain_layers = extract_terrain()
-    raw_structure_source, raw_sources, function_layers = extract_functions()
+    terrain_source = extract_terrain()
+    raw_structure_source, function_sources = extract_functions()
     structure_resources = collect_structure_resources(
-        terrain_source, raw_structure_source, raw_sources
+        terrain_source, raw_structure_source, function_sources
     )
     ice_map = load_ice_map(casproject_path)
 
-    return write_packages(terrain_layers, function_layers, ice_map, structure_resources)
+    return write_packages(
+        terrain_source, function_sources, ice_map, structure_resources
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Build the spectra3 terrain and structure packages."
+        description="Build the spectra3 terrain script and structure package."
     )
     parser.add_argument(
         "--casproject",

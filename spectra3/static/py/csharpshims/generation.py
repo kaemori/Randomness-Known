@@ -386,6 +386,7 @@ class Environment:
         self.FastNoiseLite = FastNoiseLite
         self.pyglslfnl = pyglslfnl
         self.WorldGeneration = world_state.run_settings
+        self.totalLootRarity = None
         self.GetRunSettingFloat = world_state.run_settings.GetRunSettingFloat
         self.biomeOverride = world_state.biome_override
         self.OverrideSceneType = world_state.override_scene_type
@@ -632,6 +633,7 @@ class Environment:
         return place_liquids(self, per_chunk, liquid_id, max_fill)
 
     def _generate_world_borders(self):
+        self.SetLoadingText("gengeneratingborders")
         num = 0.125
         for i in range(8):
             for j in range(self.height):

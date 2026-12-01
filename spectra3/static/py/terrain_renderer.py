@@ -208,7 +208,7 @@ class TerrainRenderer:
         for name in manifest.get("entities", []):
             image_path = image_dir / f"{name}.png"
             if image_path.exists():
-                self.consolelog(image_path.resolve())
+                # self.consolelog(image_path.resolve())
                 images[name.lower()] = pygame.image.load(
                     str(image_path)
                 ).convert_alpha()

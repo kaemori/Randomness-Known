@@ -261,6 +261,8 @@ class Collapser(ast.NodeTransformer):
     def visit_FunctionDef(self, node):
         return self._collapse_and_recurse(node)
 
+    visit_AsyncFunctionDef = visit_FunctionDef
+
     def visit_If(self, node):
         node.body = collapse_body(node.body)
         node.orelse = collapse_body(node.orelse)

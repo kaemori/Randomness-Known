@@ -12,8 +12,8 @@ from cparser.structure_shorthand import structure_shorthand
 
 BIOME_DEPTH = 4
 
-# module_init(use_cache=False, write_cache=True)
-module_init()
+module_init(use_cache=False, write_cache=True)
+# module_init()
 # print(getmodule_as_py("WorldGeneration").keys())
 # for method_node in getmodule_methods_as_tree("WorldGeneration"):
 #     name = method_node.child_by_field_name("name").text.decode("utf-8")
@@ -69,10 +69,10 @@ module_init()
 # chip = clean_exits(
 #     collapse_biome_depth(getfunc_as_py("WorldGeneration", "WorldPlaceChip"), 2)
 # )
-chip = getfunc_as_py("WorldGeneration", "WorldPlaceChip")
+# chip = getfunc_as_py("WorldGeneration", "WorldPlaceChip")
 
-with open(r"wawa.py", "w") as f:
-    print(chip, file=f)
+# with open(r"wawa.py", "w") as f:
+#     print(chip, file=f)
 
 # placeplayer = collapse_kv(
 #     getfunc_as_py("WorldGeneration", "WorldPlacePlayer").replace(

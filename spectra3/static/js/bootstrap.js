@@ -8,7 +8,7 @@ async function initPyodideApp() {
   const loaderTag = document.getElementById("py-loader");
   const indexURL = loaderTag.dataset.indexUrl;
   const entryScript = loaderTag.dataset.entryScript;
-  const pkgUrl = loaderTag.dataset.pkgUrl;
+  const terrgenUrl = loaderTag.dataset.terrgenUrl;
 
   const toolsFiles = ["asset_manifest.py", "liqfiller.py"];
   const shimFiles = [
@@ -29,7 +29,7 @@ async function initPyodideApp() {
   const [
     pyodide,
     terrRendRes,
-    pkgRes,
+    terrgenRes,
     structuresRes,
     assetsManifestRes,
     mainRes,
@@ -39,7 +39,7 @@ async function initPyodideApp() {
   ] = await Promise.all([
     loadPyodide({ indexURL }),
     fetch("/static/py/terrain_renderer.py"),
-    fetch(pkgUrl),
+    fetch(terrgenUrl),
     fetch("/static/py/structures.pkg"),
     fetch("/static/terrain-assets/manifest.json"),
     fetch(entryScript),
@@ -52,7 +52,7 @@ async function initPyodideApp() {
 
   for (const [name, response] of [
     ["terrain renderer", terrRendRes],
-    ["terrain package", pkgRes],
+    ["terrain script", terrgenRes],
     ["structure package", structuresRes],
     ["terrain asset manifest", assetsManifestRes],
     ["Python entry script", mainRes],
@@ -65,8 +65,7 @@ async function initPyodideApp() {
     }
   }
 
-  const pkgBytes = new Uint8Array(await pkgRes.arrayBuffer());
-  pyodide.FS.writeFile("/home/pyodide/terrgen.pkg", pkgBytes);
+  pyodide.FS.writeFile("/home/pyodide/terrgen.py", await terrgenRes.text());
   const structBytes = new Uint8Array(await structuresRes.arrayBuffer());
   pyodide.FS.writeFile("/home/pyodide/structures.pkg", structBytes);
 

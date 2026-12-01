@@ -29,6 +29,7 @@ BOOLOPS = {"&&": ast.And, "||": ast.Or}
 class Transpiler:
     def __init__(self):
         self.types = {}
+        self.is_iterator = False
 
     def t(self, n):
         return n.text.decode("utf-8")
@@ -389,10 +390,15 @@ class Transpiler:
         return self.block(n)
 
     def s_yield_statement(self, n):
-        # return []
         if n.named_children:
-            return [ast.Expr(self.expr(n.named_children[0]))]
-            # return [ast.Expr(ast.Yield(self.expr(n.named_children[0])))]
+            value = ast.Call(
+                ast.Name("_yield_control", ast.Load()),
+                [self.expr(n.named_children[0])],
+                [],
+            )
+            if self.is_iterator:
+                value = ast.Await(value)
+            return [ast.Expr(value)]
         return [ast.Return()]
 
     def s_if_statement(self, n):
@@ -978,6 +984,13 @@ def transpile_method(method_node, as_function=False):
     """note to self, use getfunc_as_tree"""
     tp = Transpiler()
     name = tp.t(method_node.child_by_field_name("name"))
+    return_type = method_node.child_by_field_name("returns")
+    return_name = (
+        tp.t(return_type).rsplit(".", 1)[-1].split("<", 1)[0].strip()
+        if return_type is not None
+        else None
+    )
+    tp.is_iterator = return_name == "IEnumerator"
     params = []
     for p in method_node.child_by_field_name("parameters").named_children:
         pn = tp.t(p.child_by_field_name("name"))
@@ -986,7 +999,8 @@ def transpile_method(method_node, as_function=False):
     body = tp.block(method_node.child_by_field_name("body"))
 
     if as_function:
-        fn = ast.FunctionDef(
+        function_type = ast.AsyncFunctionDef if tp.is_iterator else ast.FunctionDef
+        fn = function_type(
             name, ast.arguments([], params, None, [], [], None, []), body, [], None
         )
         mod = ast.Module([fn], [])
@@ -1007,11 +1021,13 @@ def transpile_method(method_node, as_function=False):
     # for k, v in (PROPERTY_MAP | ENUM_PREFIXES).items():
     #     tx = tx.replace(k, v)
     # tx = tx.replace("UnityEngine.Random", "Random")
-    tx = tx.replace("return", "exit()")
+    if not as_function:
+        tx = tx.replace("return", "exit()")
     tx = _fnl_to_gpu(tx)
     tx = re.sub(r"^\s*None\s*$", "", tx, flags=re.MULTILINE)
 
-    return "\n".join([line for line in tx.splitlines() if "tileCounter" not in line])
+    # return "\n".join([line for line in tx.splitlines() if "tileCounter" not in line])
+    return "\n".join([line for line in tx.splitlines()])
 
 
 def transpile_module(module, skip_unsupported=False, as_function=True):

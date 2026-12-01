@@ -1,6 +1,7 @@
 import ast
+import asyncio
+import inspect
 import json
-import pickle
 import numpy as np
 
 from .generation import Environment
@@ -9,14 +10,6 @@ from .unity_random import splitmix64
 from .state import WorldState
 from .run_settings import DEFAULT_PRESET, RunSettings
 from tools.liqfiller import place_liquids
-
-_FUNCTIONS = (
-    "GenerateOres",
-    "WorldGenerateStructures",
-    "GenerateTree",
-    "GenerateBigMushroom",
-    "GenerateDropCapsules",
-)
 
 
 def _remap(value, old_min, old_max, new_min, new_max):
@@ -53,9 +46,6 @@ def _wrap_noise(values):
 
 
 class _AwaitGenerationCalls(ast.NodeTransformer):
-    def __init__(self, names):
-        self.names = names
-
     def visit_Call(self, node):
         node = self.generic_visit(node)
         func = node.func
@@ -75,65 +65,15 @@ class _AwaitGenerationCalls(ast.NodeTransformer):
             and isinstance(func.value, ast.Name)
             and func.value.id == "pyglslfnl"
         )
-        should_await = (
-            isinstance(func, ast.Name) and func.id in self.names
-        ) or is_noise_call
-        if not should_await:
+        if not is_noise_call:
             return node
         awaited = ast.Await(node)
-        if is_noise_call:
-            awaited = ast.Call(
-                func=ast.Name(id="_wrap_noise", ctx=ast.Load()),
-                args=[awaited],
-                keywords=[],
-            )
-        return ast.copy_location(awaited, node)
-
-
-def _async_functions(source, names):
-    tree = ast.parse(source)
-    transformed = _AwaitGenerationCalls(names).visit(tree)
-    async_body = []
-    for node in transformed.body:
-        if isinstance(node, ast.FunctionDef):
-            body = list(node.body)
-            if not any(
-                isinstance(statement, ast.Global) and "xs_state" in statement.names
-                for statement in body
-            ):
-                body.insert(0, ast.Global(names=["xs_state"]))
-            node = ast.AsyncFunctionDef(
-                name=node.name,
-                args=node.args,
-                body=body,
-                decorator_list=node.decorator_list,
-                returns=node.returns,
-                type_comment=node.type_comment,
-            )
-        async_body.append(node)
-    transformed.body = async_body
-    return ast.fix_missing_locations(transformed)
-
-
-def _terrain_runner(source, names):
-    tree = ast.parse(source.replace("exit()", "return"))
-    tree = _AwaitGenerationCalls(names).visit(tree)
-    runner = ast.AsyncFunctionDef(
-        name="_run_terrain",
-        args=ast.arguments(
-            posonlyargs=[],
-            args=[],
-            vararg=None,
-            kwonlyargs=[],
-            kw_defaults=[],
-            kwarg=None,
-            defaults=[],
-        ),
-        body=[ast.Global(names=["xs_state"]), *tree.body],
-        decorator_list=[],
-    )
-    module = ast.Module(body=[runner], type_ignores=[])
-    return ast.fix_missing_locations(module)
+        wrapped = ast.Call(
+            func=ast.Name(id="_wrap_noise", ctx=ast.Load()),
+            args=[awaited],
+            keywords=[],
+        )
+        return ast.copy_location(wrapped, node)
 
 
 def _resize_ice_map(image, width, height):
@@ -159,30 +99,43 @@ def _resize_ice_map(image, width, height):
     ).transpose(1, 0, 2)
 
 
-def load_packages(terrain_path="terrgen.pkg", structures_path="structures.pkg"):
-    with open(terrain_path, "rb") as package_file:
-        terrain = pickle.load(package_file)
+def load_packages(terrain_path="terrgen.py", structures_path="structures.pkg"):
+    with open(terrain_path, "r", encoding="utf-8") as script_file:
+        source = script_file.read()
+    namespace = {}
+    exec(compile(source, terrain_path, "exec"), namespace)
     with open(structures_path, "r", encoding="utf-8") as package_file:
         structures = json.load(package_file)
-    if terrain.get("format") != "spectra3-terrgen-v1":
-        raise ValueError("Unsupported terrain package format")
-    if set(terrain.get("layers", ())) != set(range(11)):
-        raise ValueError("Terrain package must include every layer from 0 to 10")
-    for function_name in _FUNCTIONS:
-        if function_name not in terrain.get("Functions", {}):
-            raise ValueError(f"Terrain package is missing {function_name}")
-        if set(terrain["Functions"][function_name]) != {
-            str(layer) for layer in range(11)
-        }:
-            raise ValueError(f"Terrain package is missing layers for {function_name}")
-    if set(terrain.get("WorldGenerateTerrain", {})) != {
-        str(layer) for layer in range(11)
-    }:
-        raise ValueError("Terrain package must contain terrain code for layers 0 to 10")
+    if namespace.get("TERRGEN_FORMAT") != "spectra3-terrgen-v2":
+        raise ValueError("Unsupported terrain script format")
+    if not hasattr(namespace.get("iceMap"), "shape"):
+        raise ValueError("Terrain script is missing its ice biome map")
+    if not all(
+        name in namespace
+        for name in (
+            "WorldGenerateTerrain",
+            "GenerateOres",
+            "WorldGenerateStructures",
+            "GenerateTree",
+            "GenerateBigMushroom",
+            "GenerateDropCapsules",
+        )
+    ):
+        raise ValueError("Terrain script is missing generation functions")
     if structures.get("format") != "spectra3-structures-v1":
         raise ValueError("Unsupported structure package format")
-    terrain["structures"] = structures["structures"]
-    return terrain
+    return {
+        "source": source,
+        "iceMap": namespace["iceMap"],
+        "structures": structures["structures"],
+    }
+
+
+async def _yield_control(value=None):
+    if inspect.isawaitable(value):
+        return await value
+    await asyncio.sleep(0)
+    return value
 
 
 async def generate_layer(
@@ -195,8 +148,8 @@ async def generate_layer(
     is_merc_run=False,
     _consolelog=print,
 ):
-    if layer not in package.get("layers", ()):
-        raise ValueError(f"Terrain package does not contain layer {layer}")
+    if isinstance(layer, bool) or not isinstance(layer, int) or not 0 <= layer <= 10:
+        raise ValueError(f"Layer must be an integer from 0 to 10, got {layer!r}")
     settings = RunSettings.from_preset_str(runsettings)
     world = WorldState.create(
         biome_depth=layer,
@@ -216,6 +169,7 @@ async def generate_layer(
     scope["iceMinGenCurve"] = iceMinGenCurve
     scope["_wrap_noise"] = _wrap_noise
     scope["_remap"] = _remap
+    scope["_yield_control"] = _yield_control
     settings_values = settings.settings
     env.totalLootRarity = settings_values["baselootdensity"] * (
         settings_values["lootmultiplier"] ** (layer + 1)
@@ -284,7 +238,6 @@ async def generate_layer(
         return result
 
     scope["PlaceLiquids"] = tracked_place_liquids
-
     generate_world_borders = env.WorldGenerateWorldBorders
 
     def tracked_generate_world_borders():
@@ -302,27 +255,11 @@ async def generate_layer(
 
     scope["WorldPlaceChip"] = tracked_place_chip
 
-    sources = {name: package["Functions"][name][str(layer)] for name in _FUNCTIONS}
-    compiled_functions = {}
-    exec_sources = {}
-    for name in _FUNCTIONS:
-        source = sources[name].replace("exit()", "return")
-        tree = _async_functions(source, set(_FUNCTIONS))
-        filename = f"{name}_{layer}.py"
-        compiled_functions[name] = compile(tree, f"<{name}:{layer}>", "exec")
-        exec_sources[filename] = ast.unparse(tree)
-
-    terrain_source = package["WorldGenerateTerrain"][str(layer)]
-    runner_tree = _terrain_runner(terrain_source, set(_FUNCTIONS))
-    compiled_terrain = compile(runner_tree, f"<WorldGenerateTerrain:{layer}>", "exec")
-    exec_sources[f"WorldGenerateTerrain_{layer}.py"] = ast.unparse(runner_tree)
-    from js import window
-
-    await window.saveExecSources(json.dumps({"files": exec_sources}))
-    for name in _FUNCTIONS:
-        exec(compiled_functions[name], scope)
-    exec(compiled_terrain, scope)
-    await scope["_run_terrain"]()
+    tree = ast.parse(package["source"])
+    tree = _AwaitGenerationCalls().visit(tree)
+    tree = ast.fix_missing_locations(tree)
+    exec(compile(tree, "<terrgen>", "exec"), scope)
+    await scope["WorldGenerateTerrain"]()
     scope["WorldGenerateWorldBorders"]()
     scope["WorldPlaceChip"]()
     return world
