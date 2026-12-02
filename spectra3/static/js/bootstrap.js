@@ -38,15 +38,15 @@ async function initPyodideApp() {
     shimResponses,
   ] = await Promise.all([
     loadPyodide({ indexURL }),
-    fetch("/static/py/terrain_renderer.py"),
+    fetch("./static/py/terrain_renderer.py"),
     fetch(terrgenUrl),
-    fetch("/static/py/structures.pkg"),
-    fetch("/static/terrain-assets/manifest.json"),
+    fetch("./static/py/structures.pkg"),
+    fetch("./static/terrain-assets/manifest.json"),
     fetch(entryScript),
-    fetch("/static/py/gpu_fnl.py"),
-    Promise.all(toolsFiles.map((file) => fetch(`/static/py/tools/${file}`))),
+    fetch("./static/py/gpu_fnl.py"),
+    Promise.all(toolsFiles.map((file) => fetch(`./static/py/tools/${file}`))),
     Promise.all(
-      shimFiles.map((file) => fetch(`/static/py/csharpshims/${file}`)),
+      shimFiles.map((file) => fetch(`./static/py/csharpshims/${file}`)),
     ),
   ]);
 
@@ -72,15 +72,15 @@ async function initPyodideApp() {
   const assetManifest = await assetsManifestRes.json();
   const assetFiles = [
     ...assetManifest.blocks.map((name) => ({
-      url: `/static/terrain-assets/blocks/${name}.png`,
+      url: `./static/terrain-assets/blocks/${name}.png`,
       path: `/home/pyodide/terrain-assets/blocks/${name}.png`,
     })),
     ...assetManifest.entities.map((name) => ({
-      url: `/static/terrain-assets/entities/${name}.png`,
+      url: `./static/terrain-assets/entities/${name}.png`,
       path: `/home/pyodide/terrain-assets/entities/${name}.png`,
     })),
     ...assetManifest.liquids.map((name) => ({
-      url: `/static/terrain-assets/liquids/${name}.png`,
+      url: `./static/terrain-assets/liquids/${name}.png`,
       path: `/home/pyodide/terrain-assets/liquids/${name}.png`,
     })),
   ];
@@ -141,21 +141,6 @@ async function initPyodideApp() {
     passive: false,
   });
   pyodide.canvas.setCanvas2D(terrain_canvas);
-
-  window.saveExecSources = async (payload) => {
-    const response = await fetch("/api/exec-sources", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload,
-    });
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      throw new Error(
-        result.error ||
-          `Could not save executed source: HTTP ${response.status}`,
-      );
-    }
-  };
 
   consolelog("Initializing canvas...");
   await pyodide.runPythonAsync(await mainRes.text());

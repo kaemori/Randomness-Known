@@ -1,9 +1,24 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta
+      name="description"
+      content="A browser-based terrain generator/previewer for Casualties: Unknown"
+    />
+    <meta name="author" content="kaemori" />
     <meta charset="UTF-8" />
     <title>Spectra 3</title>
     <style>
+      .inline-icon {
+        height: 1.5lh;
+        width: auto;
+        vertical-align: middle;
+      }
+
+      .moodle {
+        image-rendering: pixelated;
+      }
+
       .command {
         margin-bottom: 10px;
       }
@@ -82,11 +97,7 @@
         }
       }
     </style>
-    <link
-      rel="icon"
-      type="image/png"
-      href="{{ url_for('static', filename='favicon.png') }}"
-    />
+    <link rel="icon" type="image/png" href="./static/favicon.png" />
     <script>
       (() => {
         const editableSelector =
@@ -121,18 +132,24 @@
         });
       })();
     </script>
-    <script src="{{ url_for('static', filename='js/gpu_fnl.js') }}"></script>
-    <script src="{{ url_for('static', filename='pyodide/pyodide.js') }}"></script>
+    <script src="./static/js/gpu_fnl.js"></script>
+    <script src="./static/pyodide/pyodide.js"></script>
   </head>
   <body>
     <div class="command">
       <label for="layer-select">Layer:</label>
       <select id="layer-select" autocomplete="off">
-        {% for layer in range(11) %}
-          <option value="{{ layer }}" {% if layer == 10 %}selected{% endif %}>
-            {{ layer + 1 }}
-          </option>
-        {% endfor %}
+        <option value="0" selected>1</option>
+        <option value="1">2</option>
+        <option value="2">3</option>
+        <option value="3">4</option>
+        <option value="4">5</option>
+        <option value="5">6</option>
+        <option value="6">7</option>
+        <option value="7">8</option>
+        <option value="8">9</option>
+        <option value="9">10</option>
+        <option value="10">11</option>
       </select>
 
       <label for="force-merc">Force Merc:</label>
@@ -212,14 +229,33 @@ known limitation:
         traders currently cannot generate trade item lists. mainly due to my lack of willpower.</pre>
       <pre>
 Based off Casualties: Unknown, gmae by Orsoniks. Special thanks to Jimmyking for the assets, Comradefoxx for the support.</pre>
+      <p>
+        Made with
+        <img
+          src="./static/madewith/stander.png"
+          alt="last stand moodle"
+          class="inline-icon moodle"
+        />
+        <img
+          src="./static/madewith/brainer.png"
+          alt="cognitive impairment moodle"
+          class="inline-icon moodle"
+        />
+        <img
+          src="./static/madewith/painer.png"
+          alt="pain moodle"
+          class="inline-icon moodle"
+        />
+        by Kaemori
+      </p>
     </div>
 
     <script
       id="py-loader"
-      src="{{ url_for('static', filename='js/bootstrap.js') }}"
-      data-index-url="{{ url_for('static', filename='pyodide/') }}"
-      data-entry-script="{{ url_for('static', filename='py/main.py') }}"
-      data-terrgen-url="{{ url_for('static', filename='py/terrgen.py') }}"
+      src="./static/js/bootstrap.js"
+      data-index-url="./static/pyodide/"
+      data-entry-script="./static/py/main.py"
+      data-terrgen-url="./static/py/terrgen.py"
       defer
     ></script>
   </body>

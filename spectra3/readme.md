@@ -1,9 +1,9 @@
-browser-based casualties: unknown terrain previewer
-accuracy of terrain generation is on a best-effort basis
-requires a modern browser with WebGL support.
-due to my lack of foresight, the lack of yielding will result in hanging while generating terrain.
+python -m http.server 8000 --directory spectra3
 
-this project is based off Casualties: Unknown
-all rights reserved to the original creators
-thank you Jimmyking for supplying the assets from the game
-thank you Comradefoxx for being so pawsome
+Terrain-generation accuracy is best-effort. The preview requires a modern
+browser with WebGPU support. Generation does not yield to the browser and can
+make the page temporarily unresponsive.
+
+This project is based on Casualties: Unknown. All rights reserved to the
+original creator(s). Thanks to Jimmyking for supplying the game assets and to
+Comradefoxx for the support.

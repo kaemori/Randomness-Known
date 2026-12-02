@@ -1,6 +1,6 @@
 (() => {
-    const shaderUrl = "/static/gpu_fnl/fnl.wgsl";
-    const tablesUrl = "/static/gpu_fnl/tables.txt";
+    const shaderUrl = "./static/gpu_fnl/fnl.wgsl";
+    const tablesUrl = "./static/gpu_fnl/tables.txt";
 
     let devicePromise;
     let pipelinePromise;

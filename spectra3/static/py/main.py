@@ -116,7 +116,7 @@ def show_initial_structure():
     renderer.set_world(world)
     renderer.zoom = 15.26
     renderer.fit_to_window(_reset_zoom=False)
-    consolelog("Done!")
+    # consolelog("Done!")
 
 
 def setup():

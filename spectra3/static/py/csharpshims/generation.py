@@ -1083,10 +1083,11 @@ class Environment:
 
             building_entity = instance.GetComponent(self.BuildingEntity)
             if building_entity:
-                instance.transform.position = instance.transform.position - Vector2.one
                 building_entity.blockPlacedOn = self.WorldToBlockPos(
                     point + direction * 0.5
                 )
+
+            instance.transform.position -= Vector2.one
 
             if random_flip:
                 instance.transform.localScale = Vector3(
@@ -1498,9 +1499,7 @@ class Environment:
                 return None
 
             if self.biomeDepth <= 1 or self.biomeDepth == 10:
-                pool = [
-                    m for m in _AVAILABLE_MODIFIERS if not m["hide_on_first_layer"]
-                ]
+                pool = [m for m in _AVAILABLE_MODIFIERS if not m["hide_on_first_layer"]]
             elif self.isMercRun:
                 pool = [m for m in _AVAILABLE_MODIFIERS if m["name"] != "Unchipped"]
             else:
