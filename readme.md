@@ -27,4 +27,4 @@ Writeup of the project can be found in [writeup.md](writeup.md).
 
 Project is licensed under the MIT License. See [LICENSE](LICENSE) for more information.
 
-Made by Kaemori, with contributions from Jimmyking, Orsoniks, and others.
+Made by Kaemori.
