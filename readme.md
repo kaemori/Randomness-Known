@@ -19,7 +19,7 @@ A terrain viewer for Casuaitles: Unknown. Game and Assets by Orsoniks. Redrawn e
 - Spectra 3
     - Pyodide website making use of Spectra 2's tools to implement a best-effort terrain generator for CU
 - spectra3-packager
-    - a tool to package CU terrain generation code and structure prefabs into files for Spectra3
+    - Tool to package CU terrain generation code and structure prefabs into files for Spectra3
 
 ## Extras:
 
