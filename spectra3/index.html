@@ -1,262 +1,269 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta
-      name="description"
-      content="A browser-based terrain generator/previewer for Casualties: Unknown"
-    />
-    <meta name="author" content="kaemori" />
-    <meta charset="UTF-8" />
-    <title>Spectra 3</title>
-    <style>
-      .inline-icon {
-        height: 1.5lh;
-        width: auto;
-        vertical-align: middle;
-      }
-
-      .moodle {
-        image-rendering: pixelated;
-      }
-
-      .command {
-        margin-bottom: 10px;
-      }
-
-      .tooltip {
-        margin: 5px;
-      }
-
-      .workspace {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(24rem, 0.6fr);
-        gap: 1rem;
-        align-items: stretch;
-      }
-
-      #canvas {
-        border-radius: 5px;
-        width: 100%;
-        height: auto;
-        aspect-ratio: 1200 / 800;
-        background: #111;
-      }
-
-      .json-editor {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      #settings-json {
-        box-sizing: border-box;
-        width: 100%;
-        min-height: 0;
-        height: auto;
-        flex: 1 1 0;
-        font-family: monospace;
-      }
-
-      #generation-console {
-        box-sizing: border-box;
-        width: 100%;
-        min-height: 0;
-        flex: 0 0 auto;
-        margin: 0;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-        resize: none;
-        font-family: monospace;
-      }
-
-      .preset-editor {
-        margin-top: 1rem;
-      }
-
-      .generation-console-area {
-        margin-top: 1rem;
-      }
-
-      #runsettings {
-        box-sizing: border-box;
-        width: 100%;
-        resize: none;
-      }
-
-      @media (max-width: 900px) {
-        .workspace {
-          grid-template-columns: minmax(0, 1fr);
-        }
-
-        .json-editor {
-          min-height: 40vh;
-        }
-
-        #settings-json {
-          flex-basis: 40vh;
-        }
-      }
-    </style>
-    <link rel="icon" type="image/png" href="./static/favicon.png" />
-    <script>
-      (() => {
-        const editableSelector =
-          "input, textarea, select, [contenteditable='true']";
-        for (const eventName of ["keydown", "keypress", "keyup"]) {
-          document.addEventListener(eventName, (event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest(editableSelector)
-            ) {
-              event.stopImmediatePropagation();
+    <head>
+        <meta
+            name="description"
+            content="A browser-based terrain generator/previewer for Casualties: Unknown"
+        />
+        <meta name="author" content="kaemori" />
+        <meta charset="UTF-8" />
+        <title>Spectra 3</title>
+        <style>
+            .inline-icon {
+                height: 1.5lh;
+                width: auto;
+                vertical-align: middle;
             }
-          });
-        }
 
-        window.addEventListener("pageshow", () => {
-          document.getElementById("seed").value = "";
-          // for (const option of document.getElementById("layer-select")
-          //   .options) {
-          //   option.selected = option.defaultSelected;
-          // }
+            .moodle {
+                image-rendering: pixelated;
+            }
 
-          document.getElementById("settings-json").value = "";
-          const runsettings = document.getElementById("runsettings");
-          runsettings.value = runsettings.defaultValue.trim();
-          runsettings.dispatchEvent(new Event("input", { bubbles: true }));
+            .command {
+                margin-bottom: 10px;
+            }
 
-          // const generationConsole =
-          //   document.getElementById("generation-console");
-          // generationConsole.value = "";
-          // generationConsole.scrollTop = 0;
-        });
-      })();
-    </script>
-    <script src="./static/js/gpu_fnl.js"></script>
-    <script src="./static/pyodide/pyodide.js"></script>
-  </head>
-  <body>
-    <div class="command">
-      <label for="layer-select">Layer:</label>
-      <select id="layer-select" autocomplete="off">
-        <option value="0" selected>1</option>
-        <option value="1">2</option>
-        <option value="2">3</option>
-        <option value="3">4</option>
-        <option value="4">5</option>
-        <option value="5">6</option>
-        <option value="6">7</option>
-        <option value="7">8</option>
-        <option value="8">9</option>
-        <option value="9">10</option>
-        <option value="10">11</option>
-      </select>
+            .tooltip {
+                margin: 5px;
+            }
 
-      <label for="force-merc">Force Merc:</label>
-      <input type="checkbox" id="force-merc" checked autocomplete="off" />
+            .workspace {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(24rem, 0.6fr);
+                gap: 1rem;
+                align-items: stretch;
+            }
 
-      <label for="force-modifier">Force Modifier:</label>
-      <select id="force-modifier" autocomplete="off">
-        <option value="" selected>Random</option>
-        <option>Flooded</option>
-        <option>Dry</option>
-        <option>Infested</option>
-        <option>Ionized</option>
-        <option>Rich</option>
-      </select>
+            #canvas {
+                border-radius: 5px;
+                width: 100%;
+                height: auto;
+                aspect-ratio: 1200 / 800;
+                background: #111;
+            }
 
-      <label for="season-select">Use Season:</label>
-      <select id="season-select" autocomplete="off">
-        <option value="" selected>None</option>
-        <option value="holidays">Holiday</option>
-        <option value="halloween">Halloween</option>
-      </select>
+            .json-editor {
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
 
-      <label for="seed">Seed:</label>
-      <input type="text" id="seed" placeholder="FF0048" autocomplete="off" />
+            #settings-json {
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 0;
+                height: auto;
+                flex: 1 1 0;
+                font-family: monospace;
+            }
 
-      <button id="run-btn" type="button" disabled>Loading...</button>
-    </div>
+            #generation-console {
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 0;
+                flex: 0 0 auto;
+                margin: 0;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                resize: none;
+                font-family: monospace;
+            }
 
-    <div class="workspace">
-      <canvas id="canvas" width="1200" height="800" tabindex="0"></canvas>
+            .preset-editor {
+                margin-top: 1rem;
+            }
 
-      <section class="json-editor">
-        <label for="settings-json">Worldgen settings (JSON):</label>
-        <textarea
-          id="settings-json"
-          spellcheck="false"
-          autocomplete="off"
-        ></textarea>
+            .generation-console-area {
+                margin-top: 1rem;
+            }
 
-        <section class="preset-editor">
-          <label for="runsettings">Run settings preset:</label>
-          <textarea
-            type="text"
-            id="runsettings"
-            placeholder="H4sIAAAAAAAAC..."
-            autocomplete="off"
-          ></textarea>
-        </section>
+            #runsettings {
+                box-sizing: border-box;
+                width: 100%;
+                resize: none;
+            }
 
-        <section class="generation-console-area">
-          <label for="generation-console">Console:</label>
-          <textarea
-            readonly
-            id="generation-console"
-            rows="10"
-            spellcheck="false"
-            aria-label="Generation console"
-          ></textarea>
-        </section>
-      </section>
-    </div>
+            @media (max-width: 900px) {
+                .workspace {
+                    grid-template-columns: minmax(0, 1fr);
+                }
 
-    <div class="tooltip">
-      <pre>
+                .json-editor {
+                    min-height: 40vh;
+                }
+
+                #settings-json {
+                    flex-basis: 40vh;
+                }
+            }
+        </style>
+        <link rel="icon" type="image/png" href="./static/favicon.png" />
+        <script>
+            (() => {
+                const editableSelector =
+                    "input, textarea, select, [contenteditable='true']";
+                for (const eventName of ["keydown", "keypress", "keyup"]) {
+                    document.addEventListener(eventName, (event) => {
+                        if (
+                            event.target instanceof Element &&
+                            event.target.closest(editableSelector)
+                        ) {
+                            event.stopImmediatePropagation();
+                        }
+                    });
+                }
+
+                window.addEventListener("pageshow", () => {
+                    document.getElementById("seed").value = "";
+                    // for (const option of document.getElementById("layer-select")
+                    //   .options) {
+                    //   option.selected = option.defaultSelected;
+                    // }
+
+                    document.getElementById("settings-json").value = "";
+                    const runsettings = document.getElementById("runsettings");
+                    runsettings.value = runsettings.defaultValue.trim();
+                    runsettings.dispatchEvent(
+                        new Event("input", { bubbles: true }),
+                    );
+
+                    // const generationConsole =
+                    //   document.getElementById("generation-console");
+                    // generationConsole.value = "";
+                    // generationConsole.scrollTop = 0;
+                });
+            })();
+        </script>
+        <script src="./static/js/gpu_fnl.js"></script>
+        <script src="./static/pyodide/pyodide.js"></script>
+    </head>
+    <body>
+        <div class="command">
+            <label for="layer-select">Layer:</label>
+            <select id="layer-select" autocomplete="off">
+                <option value="0" selected>1</option>
+                <option value="1">2</option>
+                <option value="2">3</option>
+                <option value="3">4</option>
+                <option value="4">5</option>
+                <option value="5">6</option>
+                <option value="6">7</option>
+                <option value="7">8</option>
+                <option value="8">9</option>
+                <option value="9">10</option>
+                <option value="10">11</option>
+            </select>
+
+            <label for="force-merc">Force Merc:</label>
+            <input type="checkbox" id="force-merc" checked autocomplete="off" />
+
+            <label for="force-modifier">Force Modifier:</label>
+            <select id="force-modifier" autocomplete="off">
+                <option value="" selected>Random</option>
+                <option>Flooded</option>
+                <option>Dry</option>
+                <option>Infested</option>
+                <option>Ionized</option>
+                <option>Rich</option>
+            </select>
+
+            <label for="season-select">Use Season:</label>
+            <select id="season-select" autocomplete="off">
+                <option value="" selected>None</option>
+                <option value="holidays">Holiday</option>
+                <option value="halloween">Halloween</option>
+            </select>
+
+            <label for="seed">Seed:</label>
+            <input
+                type="text"
+                id="seed"
+                placeholder="FF0048"
+                autocomplete="off"
+            />
+
+            <button id="run-btn" type="button" disabled>Loading...</button>
+        </div>
+
+        <div class="workspace">
+            <canvas id="canvas" width="1200" height="800" tabindex="0"></canvas>
+
+            <section class="json-editor">
+                <label for="settings-json">Worldgen settings (JSON):</label>
+                <textarea
+                    id="settings-json"
+                    spellcheck="false"
+                    autocomplete="off"
+                ></textarea>
+
+                <section class="preset-editor">
+                    <label for="runsettings">Run settings preset:</label>
+                    <textarea
+                        type="text"
+                        id="runsettings"
+                        placeholder="H4sIAAAAAAAAC..."
+                        autocomplete="off"
+                    ></textarea>
+                </section>
+
+                <section class="generation-console-area">
+                    <label for="generation-console">Console:</label>
+                    <textarea
+                        readonly
+                        id="generation-console"
+                        rows="10"
+                        spellcheck="false"
+                        aria-label="Generation console"
+                    ></textarea>
+                </section>
+            </section>
+        </div>
+
+        <div class="tooltip">
+            <pre>
 r to reset view, f to find block (type in id), g to highlight all such blocks
 q to force detailed drawing, e to toggle entity layering</pre>
-      <pre>
+            <pre>
 Only the following run settings will be parsed:
         baselootdensity, lootmultiplier, basetrapdensity, trapincrease, traderchance, traderitemamount, traderrepoffset, layermodifierchance, oreamount</pre>
-      <pre>
+            <pre>
 If you are hunting for the chip, consider searching for the mantle block (id 39), then toggle entity layering.
 The chip usually spawns inside surrounding blocks for reasons that's not my fault.</pre>
-      <pre>
+            <pre>
 known limitation:
         in casu, buildingentities can spawn on other solid buildingentities, the most prevalent case being traps/plants spawning on dropcapsules. this does not happen here, due to implementation differences
         i cannot make grabberplants and grabbermushroom have it's organic tentacle curls. therefore i will not be rendering them.
         traders currently cannot generate trade item lists. mainly due to my lack of willpower.</pre>
-      <pre>
-Based off Casualties: Unknown, gmae by Orsoniks. Special thanks to Jimmyking for the assets, Comradefoxx for the support.</pre>
-      <p>
-        Made with
-        <img
-          src="./static/madewith/stander.png"
-          alt="last stand moodle"
-          class="inline-icon moodle"
-        />
-        <img
-          src="./static/madewith/brainer.png"
-          alt="cognitive impairment moodle"
-          class="inline-icon moodle"
-        />
-        <img
-          src="./static/madewith/painer.png"
-          alt="pain moodle"
-          class="inline-icon moodle"
-        />
-        by Kaemori
-      </p>
-    </div>
+            <pre>
+Based off Casualties: Unknown, game by Orsoniks. Special thanks to Jimmyking for the assets, Comradefoxx for the support.</pre>
+            <p>
+                Made with
+                <img
+                    src="./static/madewith/stander.png"
+                    alt="last stand moodle"
+                    class="inline-icon moodle"
+                />
+                <img
+                    src="./static/madewith/brainer.png"
+                    alt="cognitive impairment moodle"
+                    class="inline-icon moodle"
+                />
+                <img
+                    src="./static/madewith/painer.png"
+                    alt="pain moodle"
+                    class="inline-icon moodle"
+                />
+                by Kaemori
+            </p>
+        </div>
 
-    <script
-      id="py-loader"
-      src="./static/js/bootstrap.js"
-      data-index-url="./static/pyodide/"
-      data-entry-script="./static/py/main.py"
-      data-terrgen-url="./static/py/terrgen.py"
-      defer
-    ></script>
-  </body>
+        <script
+            id="py-loader"
+            src="./static/js/bootstrap.js"
+            data-index-url="./static/pyodide/"
+            data-entry-script="./static/py/main.py"
+            data-terrgen-url="./static/py/terrgen.py"
+            defer
+        ></script>
+    </body>
 </html>
