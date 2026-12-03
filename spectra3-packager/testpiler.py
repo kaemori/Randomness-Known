@@ -22,17 +22,17 @@ module_init(use_cache=False, write_cache=True)
 #         transpile_method(method_node, as_function=False)
 
 
-# terr_raw = getfunc_as_py("WorldGeneration", "WorldGenerateTerrain")
+terr_raw = getfunc_as_py("WorldGeneration", "WorldGenerateTerrain")
 # oregen_raw = getfunc_as_py("WorldGeneration", "GenerateOres")
 
 # # oregen = dirty_exit(collapse_biome_depth(oregen_raw, BIOME_DEPTH))
 # oregen = oregen_raw
-# terr = clean_exits(get_layer(terr_raw, BIOME_DEPTH))
+terr = clean_exits(get_layer(terr_raw, 0))
 
 # terr = terr.replace("GenerateOres()", f"\n# OreGen start\n{oregen}\n# OreGen end\n")
 
-# with open(r"wawa.py", "w") as f:
-#     print(terr, file=f)
+with open(r"wawa.py", "w") as f:
+    print(terr, file=f)
 
 # struct_raw = structure_shorthand(
 #     collapse_kv(
@@ -119,7 +119,7 @@ module_init(use_cache=False, write_cache=True)
 # with open(r"wawa.py", "w") as f:
 #     print(minbarrels, file=f)
 
-modif = getfunc_as_py("WorldGeneration", "ApplyLayerModifiers", as_func=True)
+# modif = getfunc_as_py("WorldGeneration", "ApplyLayerModifiers", as_func=True)
 
-with open(r"wawa.py", "w") as f:
-    print(modif, file=f)
+# with open(r"wawa.py", "w") as f:
+#     print(modif, file=f)
