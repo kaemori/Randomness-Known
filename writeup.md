@@ -87,7 +87,7 @@ def xorshift_next(state):
     return (s1, s2, s3, t)  # shift the state along, appending the new value
 ```
 
-the `& 0xFFFFFFFF` parts are just keeping each number clamped to 32 bits — without that, the numbers would grow unboundedly and break the math. the "xor" and "shift" operations (the `^` and `<<`/`>>`) are what give the algorithm its name, and they're chosen specifically because they produce output that's statistically well-distributed. "fake but good enough".
+the `& 0xFFFFFFFF` parts are just keeping each number clamped to 32 bits to prevent the numbers from growing unboundedly and breaking the math. the "xor" and "shift" operations (the `^` and `<<`/`>>`) are what give the algorithm its name, and they're chosen specifically because they produce output that's statistically well-distributed. "fake but good enough".
 
 the state effectively acts like a sliding window: each step, the oldest value (`s0`) gets consumed and transformed into a new value (`t`), which gets appended at the end. so the state is always four numbers, always moving forward.
 

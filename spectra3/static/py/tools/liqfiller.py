@@ -15,11 +15,15 @@ def _flood_fill_down(env, x0, y0, max_count):
     stack = [(x0, y0)]
     fill_list = []
     count = 0
+    touches_bottom = False
 
     while stack:
         x, y = stack.pop()
 
-        if x < 1 or x >= W or y < 1 or y >= H:
+        if y < 1:
+            touches_bottom = True
+            continue
+        if x < 1 or x >= W or y >= H:
             continue
         if visited[x, y] or blocks[x, y] != 0 or fluid[x, y] != 0:
             continue
@@ -34,6 +38,9 @@ def _flood_fill_down(env, x0, y0, max_count):
         stack.append((x, y - 1))
         stack.append((x - 1, y))
         stack.append((x + 1, y))
+
+    if touches_bottom:
+        count = max_count + 1
 
     return count, fill_list
 

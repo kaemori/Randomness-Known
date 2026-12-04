@@ -182,7 +182,11 @@ def utils_create(
             raise TypeError("entity nbt must be a dictionary or None")
         nbt = dict(nbt)
     position = _position(position_or_transform)
-    if assetpath.rsplit("/", 1)[-1].lower() in {"stalactite", "icestalactite"}:
+    if assetpath.rsplit("/", 1)[-1].lower() in {
+        "stalactite",
+        "icestalactite",
+        "turret",
+    }:
         position = (position[0] - 1.0, position[1] - 1.0)
     flipped = False
     scale = getattr(position_or_transform, "scale", None)

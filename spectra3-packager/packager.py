@@ -135,7 +135,8 @@ def load_ice_map(casproject_path):
             f"Required ice biome texture is missing: {ice_map_path}"
         )
     with Image.open(ice_map_path) as image:
-        return np.asarray(image.convert("RGB"), dtype=np.uint8)[::-1].copy()
+        image = image.convert("RGB").resize((1024, 1024), Image.NEAREST)
+        return np.asarray(image, dtype=np.uint8)[::-1].copy()
 
 
 def _ice_map_source(ice_map):
@@ -207,4 +208,8 @@ if __name__ == "__main__":
         default=ROOT / "casproject",
         help="Path to the decompiled CAS project containing Assets/",
     )
+    import time
+
+    st = time.time()
     build_package(parser.parse_args().casproject)
+    print(f"took {time.time()-st}s")

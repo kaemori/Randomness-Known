@@ -1,5 +1,7 @@
 import asyncio
 import json
+import time
+from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
@@ -84,6 +86,7 @@ class TerrainRenderer:
         pygame.display.set_caption("Spectra 3")
         self._entities_below = True
         self._force_draw_detail = False
+        self._show_ui = True
         self.font = pygame.font.Font(None, 18)
         self.world = None
         self.blocks = None
@@ -100,6 +103,8 @@ class TerrainRenderer:
         self.search_text = ""
         self.search_positions = np.empty((0, 2), dtype=np.intp)
         self.search_cache_id = None
+        self._search_last_cursor = None
+        self._search_last_target = None
         self.highlight_all = False
         self.running = True
         self.blockinfo, self.tile_atlas, self.color_lut = self._load_assets()
@@ -109,12 +114,20 @@ class TerrainRenderer:
             for liquid_id, image in self.liquid_atlas.items()
         }
         self.entity_images = self._load_entity_images()
-        self.icon_cache = {}
+        # LRU cache of rendered entity sprites (scaled/flipped/tinted/rotated).
+        self.icon_cache = OrderedDict()
+        # Per-entity memoization of the (raw assetpath -> lowercased stem) computation,
+        # keyed by id(entity) so we don't re-run Path(...).stem every frame.
+        self._asset_name_cache = {}
         self.allow_interact = True
 
         self._terrain_surface = None
         self._terrain_state = None
         self._terrain_offset = (0.0, 0.0)
+
+        # FPS tracking: last_fps reflects the duration of the most recently
+        # completed frame (updated once per iteration of run()).
+        self.last_fps = 0.0
 
     def _warn_once(self, key, message):
         if key not in self._warned:
@@ -226,6 +239,9 @@ class TerrainRenderer:
         self.search_text = ""
         self.search_positions = np.empty((0, 2), dtype=np.intp)
         self.search_cache_id = None
+        self._search_last_cursor = None
+        self._search_last_target = None
+        self._asset_name_cache.clear()
         self.fit_to_window()
 
     def fit_to_window(self, _reset_zoom=True):
@@ -278,21 +294,27 @@ class TerrainRenderer:
             self._force_draw_detail = not self._force_draw_detail
         elif event.key == pygame.K_e:
             self._entities_below = not self._entities_below
+        elif event.key == pygame.K_t:
+            self._show_ui = not self._show_ui
         elif event.key == pygame.K_f:
             self.search_mode = not self.search_mode
             self.search_text = ""
             self.search_cache_id = None
+            self._search_last_cursor = None
+            self._search_last_target = None
         elif event.key == pygame.K_g:
             self.highlight_all = not self.highlight_all
         elif self.search_mode:
             if event.key == pygame.K_BACKSPACE:
                 self.search_text = self.search_text[:-1]
                 self.search_cache_id = None
+                self._search_last_cursor = None
             elif event.unicode.isdigit():
                 if len(self.search_text) >= 2:
                     self.search_text = ""
                 self.search_text += event.unicode
                 self.search_cache_id = None
+                self._search_last_cursor = None
 
     def zoom_at(self, position, factor):
         screen_height = self.screen.get_height()
@@ -318,6 +340,7 @@ class TerrainRenderer:
         self.screen.fill(BACKGROUND)
         if self.blocks is None:
             self._draw_status("Generate a world to view terrain")
+            self._draw_fps()
             pygame.display.flip()
             return
 
@@ -331,8 +354,10 @@ class TerrainRenderer:
             self._draw_entities(screen_width, screen_height)
         self._draw_debug_crosses(screen_width, screen_height)
         self._draw_search(screen_width, screen_height)
-        self._draw_entity_status()
-        self._draw_status(self._status_text())
+        if self._show_ui:
+            self._draw_entity_status()
+            self._draw_status(self._status_text())
+        self._draw_fps()
         pygame.display.flip()
 
     def _update_terrain_surface(self, screen_width, screen_height):
@@ -409,22 +434,26 @@ class TerrainRenderer:
             pixels = self.tile_atlas[block_ids, tile_x[:, None], tile_y[None, :]].copy()
         else:
             pixels = self.color_lut[np.minimum(ids, len(self.color_lut) - 1)].copy()
-        pixels[ids >= 43] = FLUID_COLOR
 
-        present_liquids = np.unique(ids[ids >= 43])
-        if detail_mode:
-            for liquid_id in present_liquids:
-                image = self.liquid_atlas.get(int(liquid_id))
-                if image is None:
-                    continue
-                mask = ids == liquid_id
-                texture_pixels = image[tile_x[:, None], tile_y[None, :]]
-                pixels[mask] = texture_pixels[mask]
-        else:
-            for liquid_id in present_liquids:
-                color = self.liquid_colors.get(int(liquid_id))
-                if color is not None:
-                    pixels[ids == liquid_id] = color
+        # Fast path: skip all fluid-related work entirely when this rect has no
+        # fluid blocks in it (the common case while scrolling over dry land).
+        has_fluid = bool(np.any(ids >= 43))
+        if has_fluid:
+            pixels[ids >= 43] = FLUID_COLOR
+            present_liquids = np.unique(ids[ids >= 43])
+            if detail_mode:
+                for liquid_id in present_liquids:
+                    image = self.liquid_atlas.get(int(liquid_id))
+                    if image is None:
+                        continue
+                    mask = ids == liquid_id
+                    texture_pixels = image[tile_x[:, None], tile_y[None, :]]
+                    pixels[mask] = texture_pixels[mask]
+            else:
+                for liquid_id in present_liquids:
+                    color = self.liquid_colors.get(int(liquid_id))
+                    if color is not None:
+                        pixels[ids == liquid_id] = color
 
         visible = visible_x[:, None] & visible_y[None, :]
         alpha = np.where(
@@ -461,14 +490,28 @@ class TerrainRenderer:
         sub_alpha[:] = alpha
         del sub_alpha
 
-    def _entity_position(self, entity):
+    def _parse_entity(self, entity):
+        """Extract everything the renderer needs from one entity in a single pass.
+
+        This replaces the old pair of `_entity_position` / `_entity_data` calls,
+        which each re-parsed the same assetpath/position/transform fields. Returns
+        None if the entity should not be drawn.
+        """
         if isinstance(entity, dict):
             asset = entity.get("assetpath") or entity.get("id") or entity.get("name")
             transform = entity.get("transform", {})
             position = transform.get("position", entity.get("position", ()))
+            rotation = transform.get("rotation", entity.get("rotation_deg", 0.0))
+            flipped = transform.get("isFlipped", entity.get("is_flipped", False))
+            nbt = entity.get("nbt", {})
+            transform_scale = transform.get("scale")
         else:
             asset = getattr(entity, "assetpath", None)
             position = getattr(entity, "position", ())
+            rotation = getattr(entity, "rotation", 0.0)
+            flipped = getattr(entity, "is_flipped", False)
+            nbt = getattr(entity, "nbt", {})
+            transform_scale = getattr(entity, "scale", None)
 
         if not asset:
             self._warn_once(
@@ -484,7 +527,14 @@ class TerrainRenderer:
             position = (position.get("x", 0), position.get("y", 0))
         if not position or len(position) < 2:
             return None
-        asset_name = Path(str(asset)).stem.lower()
+
+        cached = self._asset_name_cache.get(id(entity))
+        if cached is not None and cached[0] == asset:
+            asset_name = cached[1]
+        else:
+            asset_name = Path(str(asset)).stem.lower()
+            self._asset_name_cache[id(entity)] = (asset, asset_name)
+
         image = self.entity_images.get(asset_name)
         if image is None and asset_name not in ("background", "back"):
             self._warn_once(
@@ -492,28 +542,7 @@ class TerrainRenderer:
                 f"no texture for entity '{asset_name}'",
             )
             return None
-        return asset_name, image, float(position[0]), float(position[1])
 
-    def _entity_data(self, entity):
-        if isinstance(entity, dict):
-            asset = entity.get("assetpath", entity.get("id", entity.get("name", "")))
-            transform = entity.get("transform", {})
-            position = transform.get("position", entity.get("position", ()))
-            rotation = transform.get("rotation", entity.get("rotation_deg", 0.0))
-            flipped = transform.get("isFlipped", entity.get("is_flipped", False))
-            nbt = entity.get("nbt", {})
-            transform_scale = transform.get("scale")
-        else:
-            asset = getattr(entity, "assetpath", "")
-            position = getattr(entity, "position", ())
-            rotation = getattr(entity, "rotation", 0.0)
-            flipped = getattr(entity, "is_flipped", False)
-            nbt = getattr(entity, "nbt", {})
-            transform_scale = getattr(entity, "scale", None)
-        if isinstance(position, dict):
-            position = (position.get("x", 0), position.get("y", 0))
-        if not position or len(position) < 2:
-            return None
         nbt = nbt if isinstance(nbt, dict) else {}
         entity_scale = (
             nbt.get("scale", (1.0, 1.0, 1.0))
@@ -545,9 +574,10 @@ class TerrainRenderer:
             height = None
         if height is not None and (not np.isfinite(height) or height <= 0):
             height = None
-        asset_name = Path(str(asset)).stem.lower()
+
         return (
             asset_name,
+            image,
             float(position[0]),
             float(position[1]),
             float(rotation),
@@ -558,13 +588,6 @@ class TerrainRenderer:
             nbt,
             height,
         )
-
-    def _entity_sort_name(self, entity):
-        if isinstance(entity, dict):
-            asset = entity.get("assetpath") or entity.get("id") or entity.get("name")
-        else:
-            asset = getattr(entity, "assetpath", None)
-        return Path(str(asset)).stem.lower() if asset else ""
 
     def _draw_entities(self, screen_width, screen_height):
         self.hovered_entity = None
@@ -578,31 +601,30 @@ class TerrainRenderer:
         visible_bottom = self.offset_y - half_h - margin
         visible_top = self.offset_y + screen_height / self.zoom - half_h + margin
 
-        visible_entities = []
+        # Parse each entity exactly once: cull by raw world position here, and
+        # keep the already-parsed data for the draw pass below instead of
+        # re-extracting it a second time.
+        visible = []
         for entity in self.entities:
-            quick = self._entity_position(entity)
-            if quick is None:
+            data = self._parse_entity(entity)
+            if data is None:
                 continue
-            _, _, raw_x, raw_y = quick
+            raw_x, raw_y = data[2], data[3]
             if not (
                 visible_left <= raw_x <= visible_right
                 and visible_bottom <= raw_y <= visible_top
             ):
                 continue
-            visible_entities.append(entity)
+            visible.append((entity, data))
 
-        visible_entities.sort(
-            key=lambda e: (
-                0 if self._entity_sort_name(e) in BACKGROUND_ENTITY_NAMES else 1
-            )
+        visible.sort(
+            key=lambda pair: (0 if pair[1][0] in BACKGROUND_ENTITY_NAMES else 1)
         )
 
-        for entity in visible_entities:
-            data = self._entity_data(entity)
-            if data is None:
-                continue
+        for entity, data in visible:
             (
                 name,
+                image,
                 world_x,
                 world_y,
                 rotation,
@@ -613,10 +635,9 @@ class TerrainRenderer:
                 nbt,
                 target_height,
             ) = data
-            entity_position = (world_x, world_y)
-            image = self.entity_images.get(name)
             if image is None:
                 continue
+            entity_position = (world_x, world_y)
             if target_height is not None:
                 scale_y *= target_height * TILE_SIZE / image.get_height()
             world_x += half_w
@@ -632,7 +653,10 @@ class TerrainRenderer:
                 color,
             )
             sprite = self.icon_cache.get(cache_key)
-            if sprite is None:
+            if sprite is not None:
+                # LRU touch: move this entry to the "recently used" end.
+                self.icon_cache.move_to_end(cache_key)
+            else:
                 sprite = pygame.transform.scale(image, (width, height))
                 if flipped:
                     sprite = pygame.transform.flip(sprite, True, False)
@@ -646,7 +670,10 @@ class TerrainRenderer:
                 if rotation:
                     sprite = pygame.transform.rotate(sprite, rotation)
                 if len(self.icon_cache) >= ICON_CACHE_LIMIT:
-                    self.icon_cache.clear()
+                    # Evict only the single least-recently-used entry instead
+                    # of wiping the whole cache (avoids a periodic stutter
+                    # where every on-screen sprite has to be rebuilt at once).
+                    self.icon_cache.popitem(last=False)
                 self.icon_cache[cache_key] = sprite
             x = round((world_x - self.offset_x) * self.zoom)
             y = round(screen_height - (world_y - self.offset_y) * self.zoom)
@@ -757,12 +784,22 @@ class TerrainRenderer:
         if self.search_cache_id != block_id:
             self.search_cache_id = block_id
             self.search_positions = np.argwhere(self.blocks == block_id)
+            self._search_last_cursor = None
         if not len(self.search_positions) or self.cursor_block is None:
+            self._search_last_cursor = self.cursor_block
+            self._search_last_target = None
             return None
+        # Skip the O(n) distance recomputation when the cursor block hasn't
+        # moved since the last call (common while the mouse is still).
+        if self.cursor_block == self._search_last_cursor:
+            return self._search_last_target
         distance = ((self.search_positions - np.asarray(self.cursor_block)) ** 2).sum(
             axis=1
         )
-        return tuple(int(value) for value in self.search_positions[distance.argmin()])
+        target = tuple(int(value) for value in self.search_positions[distance.argmin()])
+        self._search_last_cursor = self.cursor_block
+        self._search_last_target = target
+        return target
 
     def _draw_search(self, screen_width, screen_height):
         if not self.search_mode or not self.search_text:
@@ -833,10 +870,25 @@ class TerrainRenderer:
         pygame.draw.rect(self.screen, STATUS_BACKGROUND, bounds.inflate(12, 8))
         self.screen.blit(label, bounds)
 
+    def _draw_fps(self):
+        text = f"{self.last_fps:.0f} FPS"
+        label = self.font.render(text, True, (235, 235, 240))
+        bounds = label.get_rect(topright=(self.screen.get_width() - 8, 8))
+        pygame.draw.rect(self.screen, STATUS_BACKGROUND, bounds.inflate(12, 8))
+        self.screen.blit(label, bounds)
+
     async def run(self):
+        last_time = time.perf_counter()
         while self.running:
             for event in pygame.event.get():
                 self.handle_event(event)
             self.render()
+
+            now = time.perf_counter()
+            dt = now - last_time
+            last_time = now
+            if dt > 0:
+                self.last_fps = 1.0 / dt
+
             await asyncio.sleep(1 / 60)
         pygame.quit()
